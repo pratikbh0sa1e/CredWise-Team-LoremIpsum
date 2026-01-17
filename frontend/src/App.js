@@ -1,8 +1,12 @@
 import React from 'react'
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 
+// Auth Context
+import { AuthProvider } from './contexts/AuthContext'
+
 // Pages
+import AuthPage from './pages/AuthPage'
 import LandingPage from './pages/LandingPage'
 import Dashboard from './pages/Dashboard'
 import ProfileSetup from './pages/ProfileSetup'
@@ -15,40 +19,118 @@ import LoanComparison from './pages/LoanComparison'
 // Components
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
+import ProtectedRoute from './components/auth/ProtectedRoute'
 
 function App() {
   return (
-    <Router>
-      <div className="min-h-screen bg-background">
-        <Navbar />
-        <main className="flex-1">
+    <AuthProvider>
+      <Router>
+        <div className="min-h-screen bg-background">
           <Routes>
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/profile-setup" element={<ProfileSetup />} />
-            <Route path="/emi-calculator" element={<EMICalculator />} />
-            <Route path="/eligibility-checker" element={<EligibilityChecker />} />
-            <Route path="/what-if-simulator" element={<WhatIfSimulator />} />
-            <Route path="/credit-tracker" element={<CreditTracker />} />
-            <Route path="/loan-comparison" element={<LoanComparison />} />
+            {/* Public routes */}
+            <Route path="/auth" element={<AuthPage />} />
+            
+            {/* Protected routes */}
+            <Route path="/" element={
+              <ProtectedRoute>
+                <Navbar />
+                <main className="flex-1">
+                  <LandingPage />
+                </main>
+                <Footer />
+              </ProtectedRoute>
+            } />
+            
+            <Route path="/dashboard" element={
+              <ProtectedRoute>
+                <Navbar />
+                <main className="flex-1">
+                  <Dashboard />
+                </main>
+                <Footer />
+              </ProtectedRoute>
+            } />
+            
+            <Route path="/profile-setup" element={
+              <ProtectedRoute>
+                <Navbar />
+                <main className="flex-1">
+                  <ProfileSetup />
+                </main>
+                <Footer />
+              </ProtectedRoute>
+            } />
+            
+            <Route path="/emi-calculator" element={
+              <ProtectedRoute>
+                <Navbar />
+                <main className="flex-1">
+                  <EMICalculator />
+                </main>
+                <Footer />
+              </ProtectedRoute>
+            } />
+            
+            <Route path="/eligibility-checker" element={
+              <ProtectedRoute>
+                <Navbar />
+                <main className="flex-1">
+                  <EligibilityChecker />
+                </main>
+                <Footer />
+              </ProtectedRoute>
+            } />
+            
+            <Route path="/what-if-simulator" element={
+              <ProtectedRoute>
+                <Navbar />
+                <main className="flex-1">
+                  <WhatIfSimulator />
+                </main>
+                <Footer />
+              </ProtectedRoute>
+            } />
+            
+            <Route path="/credit-tracker" element={
+              <ProtectedRoute>
+                <Navbar />
+                <main className="flex-1">
+                  <CreditTracker />
+                </main>
+                <Footer />
+              </ProtectedRoute>
+            } />
+            
+            <Route path="/loan-comparison" element={
+              <ProtectedRoute>
+                <Navbar />
+                <main className="flex-1">
+                  <LoanComparison />
+                </main>
+                <Footer />
+              </ProtectedRoute>
+            } />
+            
+            {/* Catch all route - redirect to dashboard if authenticated, auth if not */}
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
-        </main>
-        <Footer />
-        <Toaster 
-          position="top-right"
-          toastOptions={{
-            duration: 4000,
-            style: {
-              background: '#fff',
-              color: '#1c1917',
-              border: '1px solid #e7e5e4',
-              borderRadius: '12px',
-              padding: '16px',
-            },
-          }}
-        />
-      </div>
-    </Router>
+          
+          <Toaster 
+            position="top-right"
+            toastOptions={{
+              duration: 4000,
+              style: {
+                background: '#fff',
+                color: '#1c1917',
+                border: '1px solid #e7e5e4',
+                borderRadius: '12px',
+                padding: '16px',
+              },
+            }}
+          />
+        </div>
+      </Router>
+    </AuthProvider>
   )
 }
 

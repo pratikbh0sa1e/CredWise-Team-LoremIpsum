@@ -9,10 +9,10 @@ const api = axios.create({
   },
 })
 
-// Request interceptor for auth tokens (when implemented)
+// Request interceptor for auth tokens
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('authToken')
+    const token = localStorage.getItem('credwise_token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -28,8 +28,8 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('authToken')
-      window.location.href = '/login'
+      localStorage.removeItem('credwise_token')
+      window.location.href = '/auth'
     }
     return Promise.reject(error)
   }
@@ -39,6 +39,12 @@ api.interceptors.response.use(
 export const apiEndpoints = {
   // Health check
   health: () => api.get('/'),
+  
+  // Authentication
+  login: (data) => api.post('/auth/login', data),
+  signup: (data) => api.post('/auth/signup', data),
+  getCurrentUser: () => api.get('/auth/me'),
+  logout: () => api.post('/auth/logout'),
   
   // User Profile
   createProfile: (data) => api.post('/user/profile', data),
@@ -58,8 +64,14 @@ export const apiEndpoints = {
   // Credit Score
   getCreditScore: (userId) => api.get(`/credit/score/${userId}`),
   
-  // Loan Comparison
-  compareLoan: (data) => api.post('/loan/compare', data),
+  // AI Endpoints
+  aiCreditAnalysis: (data) => api.post('/ai/credit-analysis', data),
+  aiPersonalizedRecommendations: (data) => api.post('/ai/personalized-recommendations', data),
+  aiFraudDetection: (data) => api.post('/ai/fraud-detection', data),
+  aiMarketIntelligence: () => api.get('/ai/market-intelligence'),
+  aiLoanProductRecommendations: (data) => api.post('/ai/loan-product-recommendations', data),
+  aiMarketOpportunityAnalysis: (data) => api.post('/ai/market-opportunity-analysis', data),
 }
 
+export { api }
 export default api

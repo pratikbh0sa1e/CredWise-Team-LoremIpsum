@@ -1,0 +1,1 @@
+# AI Models Package for CreditCoach AI Platform
