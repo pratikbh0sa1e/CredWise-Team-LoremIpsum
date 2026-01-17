@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { api } from "../lib/api";
 import toast from "react-hot-toast";
+import useStore from "../store/useStore";
 
 const AuthContext = createContext();
 
@@ -19,6 +20,9 @@ export const AuthProvider = ({ children }) => {
   const [refreshToken, setRefreshToken] = useState(
     localStorage.getItem("credwise_refresh_token"),
   );
+
+  // Get store reset function
+  const resetStore = useStore((state) => state.reset);
 
   // Set up API interceptor for authentication
   useEffect(() => {
@@ -94,12 +98,20 @@ export const AuthProvider = ({ children }) => {
   }, [token]);
 
   const login = async (email, password, rememberMe = false) => {
+    console.log("AuthContext: Login attempt started", { email, rememberMe });
+
     try {
+      // Clear any existing user data before login
+      resetStore();
+
       const response = await api.post("/auth/login", {
         email,
         password,
         remember_me: rememberMe,
       });
+
+      console.log("AuthContext: Login API response received", response.status);
+
       const { access_token, refresh_token, user: userData } = response.data;
 
       setToken(access_token);
@@ -109,9 +121,37 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem("credwise_refresh_token", refresh_token);
 
       toast.success(`Welcome back, ${userData.full_name}!`);
+      console.log("AuthContext: Login successful, returning success");
       return { success: true };
     } catch (error) {
-      const message = error.response?.data?.detail || "Login failed";
+      console.error("AuthContext: Login error occurred:", error);
+
+      let message = "Login failed";
+
+      if (error.response?.data) {
+        const errorData = error.response.data;
+        console.log("AuthContext: Error response data:", errorData);
+
+        // Handle validation errors (422)
+        if (Array.isArray(errorData.detail)) {
+          const validationErrors = errorData.detail
+            .map((err) => err.msg)
+            .join(", ");
+          message = `Validation error: ${validationErrors}`;
+        }
+        // Handle simple error messages (401, etc.)
+        else if (typeof errorData.detail === "string") {
+          message = errorData.detail;
+        }
+        // Handle other error formats
+        else if (errorData.message) {
+          message = errorData.message;
+        }
+      } else if (error.message) {
+        message = error.message;
+      }
+
+      console.log("AuthContext: Final error message:", message);
       toast.error(message);
       return { success: false, error: message };
     }
@@ -119,6 +159,9 @@ export const AuthProvider = ({ children }) => {
 
   const signup = async (email, password, fullName) => {
     try {
+      // Clear any existing user data before signup
+      resetStore();
+
       const response = await api.post("/auth/signup", {
         email,
         password,
@@ -136,7 +179,32 @@ export const AuthProvider = ({ children }) => {
       toast.success(`Welcome to CredWise, ${userData.full_name}!`);
       return { success: true };
     } catch (error) {
-      const message = error.response?.data?.detail || "Signup failed";
+      console.error("Signup error:", error);
+
+      let message = "Signup failed";
+
+      if (error.response?.data) {
+        const errorData = error.response.data;
+
+        // Handle validation errors (422)
+        if (Array.isArray(errorData.detail)) {
+          const validationErrors = errorData.detail
+            .map((err) => err.msg)
+            .join(", ");
+          message = `Validation error: ${validationErrors}`;
+        }
+        // Handle simple error messages (400, etc.)
+        else if (typeof errorData.detail === "string") {
+          message = errorData.detail;
+        }
+        // Handle other error formats
+        else if (errorData.message) {
+          message = errorData.message;
+        }
+      } else if (error.message) {
+        message = error.message;
+      }
+
       toast.error(message);
       return { success: false, error: message };
     }
@@ -150,12 +218,24 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
+      // Clear authentication state
       setToken(null);
       setRefreshToken(null);
       setUser(null);
       localStorage.removeItem("credwise_token");
       localStorage.removeItem("credwise_refresh_token");
       delete api.defaults.headers.common["Authorization"];
+
+      // Clear all user-specific data from store
+      resetStore();
+
+      // Clear onboarding data for all users
+      Object.keys(localStorage).forEach((key) => {
+        if (key.startsWith("onboarding_")) {
+          localStorage.removeItem(key);
+        }
+      });
+
       toast.success("Logged out successfully");
     }
   };

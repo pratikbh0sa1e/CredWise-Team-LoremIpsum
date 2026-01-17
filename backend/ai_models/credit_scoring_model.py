@@ -173,6 +173,50 @@ class CreditScoringModel:
         
         return results
     
+    def predict_credit_score(self, user_data: Dict) -> Dict[str, float]:
+        """Predict credit score based on user financial data"""
+        
+        # Extract user data with defaults
+        monthly_income = user_data.get('monthly_income', 50000)
+        monthly_expenses = user_data.get('monthly_expenses', 25000)
+        existing_emis = user_data.get('existing_emis', 0)
+        age = user_data.get('age', 30)
+        employment_stability = user_data.get('employment_stability', 2)
+        credit_history_length = user_data.get('credit_history_length', 5)
+        payment_history_score = user_data.get('payment_history_score', 85)
+        credit_utilization_ratio = user_data.get('credit_utilization_ratio', 25)
+        debt_to_income_ratio = user_data.get('debt_to_income_ratio', 20)
+        
+        # Calculate credit score using the same algorithm as synthetic data
+        score_components = {
+            'payment_history': payment_history_score * 0.35,
+            'credit_utilization': max(0, (100 - credit_utilization_ratio)) * 0.30,
+            'credit_history': min(credit_history_length * 10, 100) * 0.15,
+            'debt_burden': max(0, (50 - debt_to_income_ratio) * 2) * 0.10,
+            'income_stability': min(employment_stability * 10, 100) * 0.10
+        }
+        
+        base_score = sum(score_components.values())
+        
+        # Add some controlled randomness for realism (smaller range for consistency)
+        random_variation = np.random.normal(0, 15)  # Reduced from 30 to 15 for more stability
+        
+        predicted_score = base_score + random_variation
+        predicted_score = max(300, min(850, predicted_score))
+        
+        return {
+            'predicted_score': predicted_score,
+            'base_score': base_score,
+            'score_components': score_components,
+            'factors': {
+                'payment_history': f"{payment_history_score}/100",
+                'credit_utilization': f"{credit_utilization_ratio}%",
+                'credit_history_length': f"{credit_history_length} years",
+                'debt_to_income_ratio': f"{debt_to_income_ratio:.1f}%",
+                'employment_stability': f"{employment_stability} years"
+            }
+        }
+    
     def predict_default_probability(self, user_data: Dict) -> Dict[str, float]:
         """Predict default probability using ensemble of models"""
         if not self.is_trained:

@@ -54,6 +54,12 @@ const navigation = [
     href: "/loan-comparison",
     icon: GitCompare,
   },
+  {
+    name: "Admin Panel",
+    shortName: "Admin",
+    href: "/admin",
+    icon: Settings,
+  },
 ];
 
 export default function Navbar() {
@@ -71,10 +77,11 @@ export default function Navbar() {
   return (
     <header className="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-50">
       <nav
-        className="mx-auto flex max-w-7xl items-center justify-between p-4 lg:px-6 xl:px-8"
+        className="mx-auto flex max-w-7xl items-center p-4 lg:px-6 xl:px-8"
         aria-label="Global"
       >
-        <div className="flex lg:flex-1">
+        {/* Logo - Extreme Left */}
+        <div className="flex items-center flex-shrink-0">
           <Link to="/" className="-m-1.5 p-1.5 flex items-center space-x-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600">
               <span className="text-sm font-bold text-white">CW</span>
@@ -85,61 +92,76 @@ export default function Navbar() {
           </Link>
         </div>
 
-        <div className="flex md:hidden">
-          <button
-            type="button"
-            className="-m-2.5 inline-flex items-center justify-center rounded-md p-2.5 text-stone-700"
-            onClick={() => setMobileMenuOpen(true)}
-          >
-            <span className="sr-only">Open main menu</span>
-            <Menu className="h-6 w-6" aria-hidden="true" />
-          </button>
+        {/* Navigation Links - Center */}
+        <div className="flex-1 flex justify-center">
+          <div className="hidden lg:flex lg:gap-x-4 xl:gap-x-6">
+            {navigation.map((item) => {
+              const Icon = item.icon;
+
+              // Hide admin panel for non-admin users
+              if (item.href === "/admin" && !user?.is_admin) {
+                return null;
+              }
+
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  className={cn(
+                    "flex items-center space-x-2 text-sm font-medium leading-6 px-2 xl:px-3 py-2 rounded-lg transition-colors whitespace-nowrap",
+                    location.pathname === item.href
+                      ? "text-teal-600 bg-teal-50"
+                      : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
+                  )}
+                >
+                  <Icon className="h-4 w-4 flex-shrink-0" />
+                  <span className="hidden xl:block">{item.name}</span>
+                  <span className="xl:hidden text-xs">{item.shortName}</span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="hidden lg:flex lg:gap-x-4 xl:gap-x-6">
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.name}
-                to={item.href}
-                className={cn(
-                  "flex items-center space-x-2 text-sm font-medium leading-6 px-2 xl:px-3 py-2 rounded-lg transition-colors whitespace-nowrap",
-                  location.pathname === item.href
-                    ? "text-teal-600 bg-teal-50"
-                    : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
-                )}
-              >
-                <Icon className="h-4 w-4 flex-shrink-0" />
-                <span className="hidden xl:block">{item.name}</span>
-                <span className="xl:hidden text-xs">{item.shortName}</span>
-              </Link>
-            );
-          })}
-        </div>
+        {/* Profile Menu - Extreme Right */}
+        <div className="flex items-center flex-shrink-0">
+          {/* Mobile menu button */}
+          <div className="flex md:hidden mr-2">
+            <button
+              type="button"
+              className="-m-2.5 inline-flex items-center justify-center rounded-md p-2.5 text-stone-700"
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <span className="sr-only">Open main menu</span>
+              <Menu className="h-6 w-6" aria-hidden="true" />
+            </button>
+          </div>
 
-        <div className="hidden lg:flex lg:flex-1 lg:justify-end lg:gap-x-4 lg:items-center">
           {user && (
             <div className="relative">
               <button
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 className="flex items-center space-x-2 text-sm font-medium text-stone-700 hover:text-stone-900 px-3 py-2 rounded-lg hover:bg-stone-50 transition-colors"
               >
-                <div className="w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center">
+                <div className="w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <span className="text-white text-sm font-medium">
                     {user.full_name?.charAt(0)?.toUpperCase() || "U"}
                   </span>
                 </div>
-                <span className="hidden sm:block">{user.full_name}</span>
+                <span className="hidden sm:block truncate max-w-32">
+                  {user.full_name}
+                </span>
               </button>
 
               {userMenuOpen && (
                 <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-stone-200 py-1 z-50">
                   <div className="px-4 py-2 border-b border-stone-100">
-                    <p className="text-sm font-medium text-stone-900">
+                    <p className="text-sm font-medium text-stone-900 truncate">
                       {user.full_name}
                     </p>
-                    <p className="text-xs text-stone-500">{user.email}</p>
+                    <p className="text-xs text-stone-500 truncate">
+                      {user.email}
+                    </p>
                   </div>
                   <Link
                     to="/profile-setup"
@@ -191,16 +213,18 @@ export default function Navbar() {
                 {user && (
                   <div className="py-6">
                     <div className="flex items-center space-x-3 px-3 py-2">
-                      <div className="w-10 h-10 bg-teal-600 rounded-full flex items-center justify-center">
+                      <div className="w-10 h-10 bg-teal-600 rounded-full flex items-center justify-center flex-shrink-0">
                         <span className="text-white font-medium">
                           {user.full_name?.charAt(0)?.toUpperCase() || "U"}
                         </span>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-stone-900">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-stone-900 truncate">
                           {user.full_name}
                         </p>
-                        <p className="text-xs text-stone-500">{user.email}</p>
+                        <p className="text-xs text-stone-500 truncate">
+                          {user.email}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -209,6 +233,12 @@ export default function Navbar() {
                 <div className="space-y-2 py-6">
                   {navigation.map((item) => {
                     const Icon = item.icon;
+
+                    // Hide admin panel for non-admin users
+                    if (item.href === "/admin" && !user?.is_admin) {
+                      return null;
+                    }
+
                     return (
                       <Link
                         key={item.name}

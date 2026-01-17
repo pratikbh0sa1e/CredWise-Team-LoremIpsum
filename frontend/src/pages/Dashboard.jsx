@@ -1,5 +1,5 @@
 import React, { useEffect, useCallback, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import {
   TrendingUp,
   Calculator,
@@ -13,6 +13,7 @@ import {
   DollarSign,
   Target,
   Shield,
+  Settings,
 } from "lucide-react";
 import {
   Card,
@@ -32,6 +33,7 @@ import {
 } from "../lib/utils";
 import useStore from "../store/useStore";
 import { apiEndpoints } from "../lib/api";
+import { useAuth } from "../contexts/AuthContext";
 import { useOnboarding } from "../hooks/useOnboarding";
 import OnboardingWizard from "../components/onboarding/OnboardingWizard";
 import SimpleOnboarding from "../components/onboarding/SimpleOnboarding";
@@ -84,6 +86,7 @@ const quickActions = [
 ];
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const {
     userProfile,
     creditScore,
@@ -92,6 +95,11 @@ export default function Dashboard() {
     setLoading,
     getFinancialHealth,
   } = useStore();
+
+  // Redirect admin users to admin panel
+  if (user?.is_admin) {
+    return <Navigate to="/admin" replace />;
+  }
 
   const {
     isRequired: onboardingRequired,
@@ -114,19 +122,8 @@ export default function Dashboard() {
     try {
       setLoading(true);
 
-      // Try to get existing profile
+      // Use existing profile from store
       let profile = userProfile;
-      if (!profile) {
-        try {
-          const profilesResponse = await apiEndpoints.getAllProfiles();
-          if (profilesResponse.data.length > 0) {
-            profile = profilesResponse.data[0];
-            setUserProfile(profile);
-          }
-        } catch (error) {
-          console.error("Error loading profile:", error);
-        }
-      }
 
       // Get credit score data
       if (profile) {

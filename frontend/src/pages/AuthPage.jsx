@@ -1,32 +1,32 @@
-import React, { useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { useAuth } from '../contexts/AuthContext'
-import LoginForm from '../components/auth/LoginForm'
-import SignupForm from '../components/auth/SignupForm'
+import React, { useState } from "react";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
+import LoginForm from "../components/auth/LoginForm";
+import SignupForm from "../components/auth/SignupForm";
 
 const AuthPage = () => {
-  const [isLogin, setIsLogin] = useState(true)
-  const [loading, setLoading] = useState(false)
-  const { login, signup, isAuthenticated } = useAuth()
+  const [isLogin, setIsLogin] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const { login, signup, isAuthenticated } = useAuth();
 
   // Redirect if already authenticated
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to="/dashboard" replace />;
   }
 
-  const handleLogin = async (email, password) => {
-    setLoading(true)
-    const result = await login(email, password)
-    setLoading(false)
-    return result
-  }
+  const handleLogin = async (email, password, rememberMe = false) => {
+    setLoading(true);
+    const result = await login(email, password, rememberMe);
+    setLoading(false);
+    return result;
+  };
 
   const handleSignup = async (email, password, fullName) => {
-    setLoading(true)
-    const result = await signup(email, password, fullName)
-    setLoading(false)
-    return result
-  }
+    setLoading(true);
+    const result = await signup(email, password, fullName);
+    setLoading(false);
+    return result;
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-teal-50 via-stone-50 to-teal-100 flex items-center justify-center p-4">
@@ -40,31 +40,38 @@ const AuthPage = () => {
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-stone-900">CredWise</h1>
-                <p className="text-stone-600">AI-Powered Financial Intelligence</p>
+                <p className="text-stone-600">
+                  AI-Powered Financial Intelligence
+                </p>
               </div>
             </div>
-            
+
             <h2 className="text-4xl font-bold text-stone-900 mb-6">
               Your Smart Financial Companion
             </h2>
-            
+
             <p className="text-xl text-stone-600 mb-8">
-              Make informed financial decisions with our AI-powered credit analysis, 
-              personalized recommendations, and transparent loan guidance.
+              Make informed financial decisions with our AI-powered credit
+              analysis, personalized recommendations, and transparent loan
+              guidance.
             </p>
-            
+
             <div className="space-y-4">
               <div className="flex items-center">
                 <div className="w-6 h-6 bg-teal-100 rounded-full flex items-center justify-center mr-3">
                   <div className="w-2 h-2 bg-teal-600 rounded-full"></div>
                 </div>
-                <span className="text-stone-700">Explainable AI credit scoring</span>
+                <span className="text-stone-700">
+                  Explainable AI credit scoring
+                </span>
               </div>
               <div className="flex items-center">
                 <div className="w-6 h-6 bg-teal-100 rounded-full flex items-center justify-center mr-3">
                   <div className="w-2 h-2 bg-teal-600 rounded-full"></div>
                 </div>
-                <span className="text-stone-700">Personalized financial recommendations</span>
+                <span className="text-stone-700">
+                  Personalized financial recommendations
+                </span>
               </div>
               <div className="flex items-center">
                 <div className="w-6 h-6 bg-teal-100 rounded-full flex items-center justify-center mr-3">
@@ -76,7 +83,9 @@ const AuthPage = () => {
                 <div className="w-6 h-6 bg-teal-100 rounded-full flex items-center justify-center mr-3">
                   <div className="w-2 h-2 bg-teal-600 rounded-full"></div>
                 </div>
-                <span className="text-stone-700">Real-time market intelligence</span>
+                <span className="text-stone-700">
+                  Real-time market intelligence
+                </span>
               </div>
             </div>
           </div>
@@ -92,7 +101,9 @@ const AuthPage = () => {
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-stone-900">CredWise</h1>
-                <p className="text-stone-600 text-sm">AI-Powered Financial Intelligence</p>
+                <p className="text-stone-600 text-sm">
+                  AI-Powered Financial Intelligence
+                </p>
               </div>
             </div>
           </div>
@@ -113,7 +124,7 @@ const AuthPage = () => {
         </div>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default AuthPage
+export default AuthPage;

@@ -16,6 +16,7 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loginError, setLoginError] = useState(""); // Add login error state
 
   // Validation rules
   const validationRules = {
@@ -35,6 +36,11 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
       ...prev,
       [name]: value,
     }));
+
+    // Clear login error when user starts typing
+    if (loginError) {
+      setLoginError("");
+    }
 
     // Clear errors when user starts typing
     if (errors[name]) {
@@ -99,15 +105,31 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
     }
 
     setIsSubmitting(true);
+    setLoginError(""); // Clear previous login errors
+
+    console.log("LoginForm: Starting login attempt...");
 
     try {
-      const result = await onLogin(formData.email, formData.password);
+      const result = await onLogin(
+        formData.email,
+        formData.password,
+        formData.rememberMe,
+      );
+
+      console.log("LoginForm: Login result received:", result);
 
       if (!result.success) {
-        toast.error(result.error || "Login failed");
+        console.log("LoginForm: Setting login error:", result.error);
+        setLoginError(result.error || "Login failed");
+        // Don't show toast here as AuthContext already shows it
+      } else {
+        console.log("LoginForm: Login successful");
       }
     } catch (error) {
-      toast.error("An unexpected error occurred");
+      console.error("LoginForm: Unexpected error:", error);
+      const errorMessage = "An unexpected error occurred";
+      setLoginError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -130,6 +152,33 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Login Error Display */}
+        {loginError && (
+          <div
+            style={{
+              padding: "16px",
+              backgroundColor: "#fef2f2",
+              border: "1px solid #fecaca",
+              borderRadius: "8px",
+              marginBottom: "24px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <AlertCircle
+                style={{
+                  height: "16px",
+                  width: "16px",
+                  color: "#dc2626",
+                  flexShrink: 0,
+                }}
+              />
+              <p style={{ margin: 0, fontSize: "14px", color: "#b91c1c" }}>
+                {loginError}
+              </p>
+            </div>
+          </div>
+        )}
+
         <ValidatedInput
           label="Email Address"
           name="email"
@@ -208,13 +257,23 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
       </div>
 
       {/* Demo credentials */}
-      <div className="mt-6 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+      <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
         <div className="flex items-start space-x-2">
-          <AlertCircle className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
-          <div className="text-xs text-yellow-700">
-            <p className="font-medium">Demo Credentials</p>
-            <p>Email: demo@credwise.com</p>
-            <p>Password: demo123</p>
+          <AlertCircle className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+          <div className="text-xs text-blue-700">
+            <p className="font-medium mb-2">Demo Credentials</p>
+            <div className="space-y-1">
+              <div>
+                <p className="font-medium">Regular User:</p>
+                <p>Email: demo@credwise.com</p>
+                <p>Password: demo123</p>
+              </div>
+              <div className="mt-2">
+                <p className="font-medium">Admin User:</p>
+                <p>Email: admin@credwise.com</p>
+                <p>Password: admin123</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>

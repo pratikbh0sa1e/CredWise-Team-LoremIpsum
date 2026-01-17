@@ -22,6 +22,18 @@ export const useOnboarding = () => {
       return;
     }
 
+    // Admin users don't need onboarding - they should use admin panel
+    if (user.is_admin) {
+      setOnboardingStatus({
+        isRequired: false,
+        isLoading: false,
+        hasProfile: true, // Admins don't need personal profiles
+        profileData: null,
+        showReminder: false,
+      });
+      return;
+    }
+
     try {
       setOnboardingStatus((prev) => ({ ...prev, isLoading: true }));
 
@@ -31,6 +43,12 @@ export const useOnboarding = () => {
 
       const hasProfile = userProfiles.length > 0;
       const profileData = hasProfile ? userProfiles[0] : null;
+
+      // If we have a profile, automatically mark onboarding as completed
+      if (hasProfile) {
+        localStorage.setItem(`onboarding_completed_${user.id}`, "true");
+        localStorage.removeItem(`onboarding_skipped_${user.id}`);
+      }
 
       // Check if this is first login (you can track this in localStorage or user data)
       const hasSeenOnboarding = localStorage.getItem(
@@ -44,6 +62,15 @@ export const useOnboarding = () => {
       );
       const showReminder = hasSkippedOnboarding && !hasProfile;
 
+      console.log("Onboarding Status Check:", {
+        userId: user.id,
+        hasProfile,
+        hasSeenOnboarding,
+        isFirstLogin,
+        showReminder,
+        profileCount: userProfiles.length,
+      });
+
       setOnboardingStatus({
         isRequired: isFirstLogin,
         isLoading: false,
@@ -54,15 +81,18 @@ export const useOnboarding = () => {
     } catch (error) {
       console.error("Error checking onboarding status:", error);
 
-      // If API fails, assume onboarding is needed for new users
+      // If API fails, check localStorage and be more conservative
       const hasSeenOnboarding = localStorage.getItem(
         `onboarding_completed_${user.id}`,
       );
 
+      // If user has completed onboarding before, assume they have a profile
+      const assumeHasProfile = !!hasSeenOnboarding;
+
       setOnboardingStatus({
         isRequired: !hasSeenOnboarding,
         isLoading: false,
-        hasProfile: false,
+        hasProfile: assumeHasProfile,
         profileData: null,
         showReminder: false,
       });
@@ -121,6 +151,6 @@ export const useOnboarding = () => {
     skipOnboarding,
     dismissReminder,
     restartOnboarding,
-    checkOnboardingStatus,
+    checkOnboardingStatus, // Export this for manual refresh
   };
 };

@@ -179,6 +179,10 @@ export const apiEndpoints = {
     api.post("/ai/loan-product-recommendations", data),
   aiMarketOpportunityAnalysis: (data) =>
     api.post("/ai/market-opportunity-analysis", data),
+
+  // Admin Endpoints
+  setUserCreditScore: (data) => api.post("/admin/set-credit-score", data),
+  getAdminProfiles: () => api.get("/admin/user-profiles"),
 };
 
 export { api };

@@ -26,6 +26,7 @@ const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [signupError, setSignupError] = useState(""); // Add signup error state
 
   // Validation rules
   const validationRules = {
@@ -53,6 +54,11 @@ const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
       ...prev,
       [name]: value,
     }));
+
+    // Clear signup error when user starts typing
+    if (signupError) {
+      setSignupError("");
+    }
 
     // Clear errors when user starts typing
     if (errors[name]) {
@@ -120,6 +126,7 @@ const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
     }
 
     setIsSubmitting(true);
+    setSignupError(""); // Clear previous signup errors
 
     try {
       const result = await onSignup(
@@ -129,10 +136,13 @@ const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
       );
 
       if (!result.success) {
-        toast.error(result.error || "Signup failed");
+        setSignupError(result.error || "Signup failed");
+        // Don't show toast here as AuthContext already shows it
       }
     } catch (error) {
-      toast.error("An unexpected error occurred");
+      const errorMessage = "An unexpected error occurred";
+      setSignupError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -159,6 +169,33 @@ const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Signup Error Display */}
+        {signupError && (
+          <div
+            style={{
+              padding: "16px",
+              backgroundColor: "#fef2f2",
+              border: "1px solid #fecaca",
+              borderRadius: "8px",
+              marginBottom: "24px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <AlertCircle
+                style={{
+                  height: "16px",
+                  width: "16px",
+                  color: "#dc2626",
+                  flexShrink: 0,
+                }}
+              />
+              <p style={{ margin: 0, fontSize: "14px", color: "#b91c1c" }}>
+                {signupError}
+              </p>
+            </div>
+          </div>
+        )}
+
         <ValidatedInput
           label="Full Name"
           name="fullName"
