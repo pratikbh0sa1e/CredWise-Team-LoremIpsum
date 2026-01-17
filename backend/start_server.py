@@ -29,15 +29,15 @@ if __name__ == "__main__":
     import uvicorn
     
     print("✅ Server ready!")
-    print("📍 Backend: http://127.0.0.1:8000")
-    print("📖 API Docs: http://127.0.0.1:8000/docs")
-    print("🔧 Admin: http://127.0.0.1:8000/redoc")
+    print("📍 Backend: http://127.0.0.1:8001")
+    print("📖 API Docs: http://127.0.0.1:8001/docs")
+    print("🔧 Admin: http://127.0.0.1:8001/redoc")
     print("=" * 50)
     
     uvicorn.run(
         "server:app",
         host="127.0.0.1",
-        port=8000,
+        port=8001,
         reload=True,
         log_level="info",
         access_log=False

@@ -197,7 +197,6 @@ export const AuthProvider = ({ children }) => {
         message = error.message;
       }
 
-      toast.error(message);
       return { success: false, error: message };
     }
   };

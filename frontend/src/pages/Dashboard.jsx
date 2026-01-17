@@ -142,7 +142,22 @@ export default function Dashboard() {
     let isMounted = true;
 
     const loadData = async () => {
-      if (!user || onboardingLoading) return;
+      if (!user || onboardingLoading) {
+        debug.log(
+          "Dashboard: Skipping data load - no user or onboarding loading",
+          {
+            hasUser: !!user,
+            onboardingLoading,
+          },
+        );
+        return;
+      }
+
+      debug.log("Dashboard: Starting data load", {
+        userId: user.id,
+        hasProfile,
+        onboardingLoading,
+      });
 
       try {
         setDashboardLoading(true);
@@ -173,6 +188,7 @@ export default function Dashboard() {
 
         // Get credit score data
         if (profile && isMounted) {
+          debug.log("Dashboard: Loading credit score for profile:", profile.id);
           try {
             const creditResponse = await apiEndpoints.getCreditScore(
               profile.id,
@@ -180,15 +196,28 @@ export default function Dashboard() {
             if (creditResponse.data && creditResponse.data.length > 0) {
               const latestScore =
                 creditResponse.data[creditResponse.data.length - 1];
+              debug.log(
+                "Dashboard: Setting credit score from API:",
+                latestScore.score,
+              );
               setCreditScore(latestScore.score);
             } else if (profile.credit_score) {
+              debug.log(
+                "Dashboard: Setting credit score from profile:",
+                profile.credit_score,
+              );
               setCreditScore(profile.credit_score);
             }
           } catch (error) {
             debug.error("Error loading credit score:", error);
             if (profile.credit_score) {
+              debug.log(
+                "Dashboard: Setting fallback credit score from profile:",
+                profile.credit_score,
+              );
               setCreditScore(profile.credit_score);
             } else {
+              debug.log("Dashboard: Setting default credit score: 650");
               setCreditScore(650);
             }
           }
@@ -238,13 +267,37 @@ export default function Dashboard() {
       isMounted = false;
       clearTimeout(timeoutId);
     };
-  }, [user?.id, onboardingLoading]); // Only depend on user ID and onboarding loading
+  }, [user?.id, onboardingLoading, hasProfile]); // Add hasProfile to trigger reload when profile is created
 
   // Handle onboarding completion
-  const handleOnboardingComplete = (profileData) => {
+  const handleOnboardingComplete = async (profileData) => {
+    debug.log("Dashboard: Onboarding completed with profile:", profileData);
+
+    // Update local state immediately
     setUserProfile(profileData);
+
+    // Set credit score from the profile data immediately
+    if (profileData.credit_score) {
+      setCreditScore(profileData.credit_score);
+      debug.log(
+        "Dashboard: Set credit score from new profile:",
+        profileData.credit_score,
+      );
+    }
+
+    // Update onboarding status
     completeOnboarding(profileData);
+
+    // Close onboarding wizard
     setShowOnboardingWizard(false);
+
+    // Force refresh of onboarding status and trigger data reload after a delay
+    // This ensures the backend has time to process the profile creation
+    setTimeout(async () => {
+      debug.log("Dashboard: Refreshing onboarding status after completion");
+      await checkOnboardingStatus();
+      // The useEffect will trigger automatically due to hasProfile change
+    }, 500); // Increased delay to ensure backend processing
   };
 
   // Handle onboarding skip

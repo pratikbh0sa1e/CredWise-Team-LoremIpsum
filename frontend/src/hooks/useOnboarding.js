@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
+import debug from "../lib/debug";
 
 export const useOnboarding = () => {
   const { user } = useAuth();
@@ -76,7 +77,7 @@ export const useOnboarding = () => {
       );
       const showReminder = hasSkippedOnboarding && !hasProfile;
 
-      console.log("Onboarding Status Check:", {
+      debug.log("Onboarding Status Check:", {
         userId: user.id,
         hasProfile,
         hasSeenOnboarding,
@@ -93,7 +94,7 @@ export const useOnboarding = () => {
         showReminder,
       });
     } catch (error) {
-      console.error("Error checking onboarding status:", error);
+      debug.error("Error checking onboarding status:", error);
 
       // If API fails, check localStorage and be more conservative
       const hasSeenOnboarding = localStorage.getItem(

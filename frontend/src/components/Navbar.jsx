@@ -75,124 +75,140 @@ export default function Navbar() {
   };
 
   return (
-    <header className="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-50">
-      <nav
-        className="mx-auto flex max-w-7xl items-center p-4 lg:px-6 xl:px-8"
-        aria-label="Global"
-      >
-        {/* Logo - Extreme Left */}
-        <div className="flex items-center flex-shrink-0">
-          <Link to="/" className="-m-1.5 p-1.5 flex items-center space-x-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600">
-              <span className="text-sm font-bold text-white">CW</span>
-            </div>
-            <span className="text-xl font-heading font-bold text-stone-900">
-              CredWise
-            </span>
-          </Link>
-        </div>
-
-        {/* Navigation Links - Center */}
-        <div className="flex-1 flex justify-center">
-          <div className="hidden lg:flex lg:gap-x-4 xl:gap-x-6">
-            {navigation.map((item) => {
-              const Icon = item.icon;
-
-              // Hide admin panel for non-admin users
-              if (item.href === "/admin" && !user?.is_admin) {
-                return null;
-              }
-
-              return (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  className={cn(
-                    "flex items-center space-x-2 text-sm font-medium leading-6 px-2 xl:px-3 py-2 rounded-lg transition-colors whitespace-nowrap",
-                    location.pathname === item.href
-                      ? "text-teal-600 bg-teal-50"
-                      : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
-                  )}
-                >
-                  <Icon className="h-4 w-4 flex-shrink-0" />
-                  <span className="hidden xl:block">{item.name}</span>
-                  <span className="xl:hidden text-xs">{item.shortName}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Profile Menu - Extreme Right */}
-        <div className="flex items-center flex-shrink-0">
-          {/* Mobile menu button */}
-          <div className="flex md:hidden mr-2">
-            <button
-              type="button"
-              className="-m-2.5 inline-flex items-center justify-center rounded-md p-2.5 text-stone-700"
-              onClick={() => setMobileMenuOpen(true)}
+    <header className="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-50 w-full">
+      <div className="w-full px-4 lg:px-6 xl:px-8">
+        <nav
+          className="flex items-center justify-between py-4 w-full"
+          aria-label="Global"
+        >
+          {/* LEFT SIDE: Logo + Navigation Links */}
+          <div className="flex items-center space-x-4 lg:space-x-6 flex-1 min-w-0">
+            {/* Logo */}
+            <Link
+              to="/"
+              className="-m-1.5 p-1.5 flex items-center space-x-3 flex-shrink-0"
             >
-              <span className="sr-only">Open main menu</span>
-              <Menu className="h-6 w-6" aria-hidden="true" />
-            </button>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 shadow-sm">
+                <span className="text-sm font-bold text-white">CW</span>
+              </div>
+              <span className="text-xl font-heading font-bold text-stone-900 tracking-tight">
+                CredWise
+              </span>
+            </Link>
+
+            {/* Navigation Links - Full width with generous spacing */}
+            <div className="hidden lg:flex lg:gap-x-4 xl:gap-x-6 flex-1 justify-center max-w-4xl mx-auto">
+              {navigation.map((item) => {
+                const Icon = item.icon;
+
+                // Hide admin panel for non-admin users
+                if (item.href === "/admin" && !user?.is_admin) {
+                  return null;
+                }
+
+                return (
+                  <Link
+                    key={item.name}
+                    to={item.href}
+                    className={cn(
+                      "flex items-center justify-center space-x-2 text-sm font-medium leading-6 px-4 xl:px-5 py-2.5 rounded-lg transition-all duration-200 whitespace-nowrap flex-shrink-0 min-w-fit",
+                      location.pathname === item.href
+                        ? "text-teal-600 bg-teal-50 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
+                    )}
+                  >
+                    <Icon className="h-4 w-4 flex-shrink-0" />
+                    <span className="hidden xl:block">{item.name}</span>
+                    <span className="xl:hidden text-sm">{item.shortName}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
 
-          {user && (
-            <div className="relative">
+          {/* RIGHT SIDE: Profile Menu - Far Right */}
+          <div className="flex items-center flex-shrink-0">
+            {/* Mobile menu button */}
+            <div className="flex lg:hidden mr-3">
               <button
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className="flex items-center space-x-2 text-sm font-medium text-stone-700 hover:text-stone-900 px-3 py-2 rounded-lg hover:bg-stone-50 transition-colors"
+                type="button"
+                className="-m-2.5 inline-flex items-center justify-center rounded-md p-2.5 text-stone-700 hover:text-stone-900 hover:bg-stone-50 transition-colors"
+                onClick={() => setMobileMenuOpen(true)}
               >
-                <div className="w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center flex-shrink-0">
-                  <span className="text-white text-sm font-medium">
-                    {user.full_name?.charAt(0)?.toUpperCase() || "U"}
-                  </span>
-                </div>
-                <span className="hidden sm:block truncate max-w-32">
-                  {user.full_name}
-                </span>
+                <span className="sr-only">Open main menu</span>
+                <Menu className="h-6 w-6" aria-hidden="true" />
               </button>
+            </div>
 
-              {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-stone-200 py-1 z-50">
-                  <div className="px-4 py-2 border-b border-stone-100">
-                    <p className="text-sm font-medium text-stone-900 truncate">
+            {user && (
+              <div className="relative">
+                <button
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  className="flex items-center space-x-3 text-sm font-medium text-stone-700 hover:text-stone-900 px-3 py-2.5 rounded-lg hover:bg-stone-50 transition-all duration-200 border border-transparent hover:border-stone-200"
+                >
+                  <div className="w-8 h-8 bg-gradient-to-br from-teal-500 to-teal-600 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm">
+                    <span className="text-white text-sm font-semibold">
+                      {user.full_name?.charAt(0)?.toUpperCase() || "U"}
+                    </span>
+                  </div>
+                  <div className="hidden sm:block text-left min-w-0">
+                    <p className="truncate max-w-32 font-medium">
                       {user.full_name}
                     </p>
-                    <p className="text-xs text-stone-500 truncate">
-                      {user.email}
+                    <p className="text-xs text-stone-500 truncate max-w-32">
+                      {user.is_admin ? "Admin" : "User"}
                     </p>
                   </div>
-                  <Link
-                    to="/profile-setup"
-                    className="flex items-center space-x-2 px-4 py-2 text-sm text-stone-700 hover:bg-stone-50"
-                    onClick={() => setUserMenuOpen(false)}
-                  >
-                    <Settings className="h-4 w-4" />
-                    <span>Profile Settings</span>
-                  </Link>
-                  <button
-                    onClick={handleLogout}
-                    className="flex items-center space-x-2 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </nav>
+                </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-stone-200 py-2 z-50 backdrop-blur-sm">
+                    <div className="px-4 py-3 border-b border-stone-100">
+                      <p className="text-sm font-semibold text-stone-900 truncate">
+                        {user.full_name}
+                      </p>
+                      <p className="text-xs text-stone-500 truncate">
+                        {user.email}
+                      </p>
+                      {user.is_admin && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-800 mt-1">
+                          Admin
+                        </span>
+                      )}
+                    </div>
+                    <div className="py-1">
+                      <Link
+                        to="/profile-setup"
+                        className="flex items-center space-x-3 px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50 hover:text-stone-900 transition-colors"
+                        onClick={() => setUserMenuOpen(false)}
+                      >
+                        <Settings className="h-4 w-4 text-stone-500" />
+                        <span>Profile Settings</span>
+                      </Link>
+                      <button
+                        onClick={handleLogout}
+                        className="flex items-center space-x-3 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </nav>
+      </div>
 
       {/* Mobile menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden">
+        <div className="lg:hidden">
           <div className="fixed inset-0 z-50" />
           <div className="fixed inset-y-0 right-0 z-50 w-full overflow-y-auto bg-white px-6 py-6 sm:max-w-sm sm:ring-1 sm:ring-stone-900/10">
             <div className="flex items-center justify-between">
               <Link to="/" className="-m-1.5 p-1.5 flex items-center space-x-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-teal-600">
                   <span className="text-sm font-bold text-white">CW</span>
                 </div>
                 <span className="text-xl font-heading font-bold text-stone-900">
@@ -201,7 +217,7 @@ export default function Navbar() {
               </Link>
               <button
                 type="button"
-                className="-m-2.5 rounded-md p-2.5 text-stone-700"
+                className="-m-2.5 rounded-md p-2.5 text-stone-700 hover:text-stone-900 hover:bg-stone-50 transition-colors"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <span className="sr-only">Close menu</span>
@@ -212,25 +228,30 @@ export default function Navbar() {
               <div className="-my-6 divide-y divide-stone-500/10">
                 {user && (
                   <div className="py-6">
-                    <div className="flex items-center space-x-3 px-3 py-2">
-                      <div className="w-10 h-10 bg-teal-600 rounded-full flex items-center justify-center flex-shrink-0">
-                        <span className="text-white font-medium">
+                    <div className="flex items-center space-x-4 px-3 py-3 bg-stone-50 rounded-lg">
+                      <div className="w-12 h-12 bg-gradient-to-br from-teal-500 to-teal-600 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm">
+                        <span className="text-white font-semibold text-lg">
                           {user.full_name?.charAt(0)?.toUpperCase() || "U"}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-stone-900 truncate">
+                        <p className="text-base font-semibold text-stone-900 truncate">
                           {user.full_name}
                         </p>
-                        <p className="text-xs text-stone-500 truncate">
+                        <p className="text-sm text-stone-500 truncate">
                           {user.email}
                         </p>
+                        {user.is_admin && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-800 mt-1">
+                            Admin
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
                 )}
 
-                <div className="space-y-2 py-6">
+                <div className="space-y-1 py-6">
                   {navigation.map((item) => {
                     const Icon = item.icon;
 
@@ -244,34 +265,34 @@ export default function Navbar() {
                         key={item.name}
                         to={item.href}
                         className={cn(
-                          "flex items-center space-x-3 rounded-lg px-3 py-2 text-base font-semibold leading-7",
+                          "flex items-center space-x-4 rounded-lg px-4 py-3 text-base font-medium leading-7 transition-colors",
                           location.pathname === item.href
                             ? "text-teal-600 bg-teal-50"
                             : "text-stone-900 hover:bg-stone-50",
                         )}
                         onClick={() => setMobileMenuOpen(false)}
                       >
-                        <Icon className="h-5 w-5" />
+                        <Icon className="h-5 w-5 flex-shrink-0" />
                         <span>{item.name}</span>
                       </Link>
                     );
                   })}
                 </div>
 
-                <div className="py-6 space-y-2">
+                <div className="py-6 space-y-1">
                   <Link
                     to="/profile-setup"
-                    className="flex items-center space-x-3 rounded-lg px-3 py-2 text-base font-semibold leading-7 text-stone-900 hover:bg-stone-50"
+                    className="flex items-center space-x-4 rounded-lg px-4 py-3 text-base font-medium leading-7 text-stone-900 hover:bg-stone-50 transition-colors"
                     onClick={() => setMobileMenuOpen(false)}
                   >
-                    <Settings className="h-5 w-5" />
+                    <Settings className="h-5 w-5 flex-shrink-0 text-stone-500" />
                     <span>Profile Settings</span>
                   </Link>
                   <button
                     onClick={handleLogout}
-                    className="flex items-center space-x-3 rounded-lg px-3 py-2 text-base font-semibold leading-7 text-red-600 hover:bg-red-50 w-full text-left"
+                    className="flex items-center space-x-4 rounded-lg px-4 py-3 text-base font-medium leading-7 text-red-600 hover:bg-red-50 w-full text-left transition-colors"
                   >
-                    <LogOut className="h-5 w-5" />
+                    <LogOut className="h-5 w-5 flex-shrink-0" />
                     <span>Sign Out</span>
                   </button>
                 </div>
