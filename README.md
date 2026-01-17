@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # CreditCoach AI - Explainable Credit Health & Loan Guidance Platform
 
 A comprehensive fintech web application that helps users understand their credit health, explore loan options, and make informed financial decisions using explainable AI.
@@ -199,3 +200,6 @@ This project is built for educational and demonstration purposes. Please ensure 
 ---
 
 **Built with ❤️ for financial inclusion and transparency**
+=======
+# HM075_LoremIpsum
+>>>>>>> bb06b83bded3f03baa2a96e861e65cb9a2cf3c00
