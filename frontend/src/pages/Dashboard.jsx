@@ -33,6 +33,7 @@ import {
 } from "../lib/utils";
 import useStore from "../store/useStore";
 import { apiEndpoints } from "../lib/api";
+import debug from "../lib/debug";
 import { useAuth } from "../contexts/AuthContext";
 import { useOnboarding } from "../hooks/useOnboarding";
 import OnboardingWizard from "../components/onboarding/OnboardingWizard";
@@ -117,7 +118,7 @@ export default function Dashboard() {
   // Clear dashboard data when user changes
   useEffect(() => {
     if (user) {
-      console.log(
+      debug.log(
         "Dashboard: User changed, clearing profile data for user:",
         user.email,
       );
@@ -133,6 +134,8 @@ export default function Dashboard() {
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
   const [aiRecommendations, setAiRecommendations] = useState(null);
   const [aiCreditAnalysis, setAiCreditAnalysis] = useState(null);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [initialLoadComplete, setInitialLoadComplete] = useState(false);
 
   // Load dashboard data when user changes
   useEffect(() => {
@@ -142,10 +145,10 @@ export default function Dashboard() {
       if (!user || onboardingLoading) return;
 
       try {
-        setLoading(true);
+        setDashboardLoading(true);
 
         // Always fetch fresh profile data from backend for current user
-        console.log(
+        debug.log(
           "Dashboard: Fetching fresh profile data for user:",
           user.email,
         );
@@ -159,9 +162,9 @@ export default function Dashboard() {
         ) {
           profile = profileResponse.data[0];
           setUserProfile(profile);
-          console.log("Dashboard: Loaded profile from backend:", profile.name);
+          debug.log("Dashboard: Loaded profile from backend:", profile.name);
         } else if (isMounted) {
-          console.log(
+          debug.log(
             "Dashboard: No profile found in backend for user:",
             user.email,
           );
@@ -182,7 +185,7 @@ export default function Dashboard() {
               setCreditScore(profile.credit_score);
             }
           } catch (error) {
-            console.error("Error loading credit score:", error);
+            debug.error("Error loading credit score:", error);
             if (profile.credit_score) {
               setCreditScore(profile.credit_score);
             } else {
@@ -201,7 +204,7 @@ export default function Dashboard() {
               setAiRecommendations(aiRecommendations.data);
             }
           } catch (error) {
-            console.error("Error loading AI recommendations:", error);
+            debug.error("Error loading AI recommendations:", error);
           }
 
           // Get AI credit analysis
@@ -213,22 +216,27 @@ export default function Dashboard() {
               setAiCreditAnalysis(creditAnalysis.data);
             }
           } catch (error) {
-            console.error("Error loading AI credit analysis:", error);
+            debug.error("Error loading AI credit analysis:", error);
           }
         }
       } catch (error) {
-        console.error("Error loading dashboard data:", error);
+        debug.error("Error loading dashboard data:", error);
       } finally {
         if (isMounted) {
-          setLoading(false);
+          setDashboardLoading(false);
+          setInitialLoadComplete(true);
         }
       }
     };
 
-    loadData();
+    // Add a small delay to prevent rapid state changes
+    const timeoutId = setTimeout(() => {
+      loadData();
+    }, 100);
 
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
     };
   }, [user?.id, onboardingLoading]); // Only depend on user ID and onboarding loading
 
@@ -250,8 +258,8 @@ export default function Dashboard() {
     setShowOnboardingWizard(true);
   };
 
-  // Show onboarding wizard if required or manually triggered
-  if (onboardingRequired || showOnboardingWizard) {
+  // Show onboarding wizard only if manually triggered (not forced)
+  if (showOnboardingWizard) {
     return (
       <SimpleOnboarding
         onComplete={handleOnboardingComplete}
@@ -261,7 +269,7 @@ export default function Dashboard() {
   }
 
   // Show loading state
-  if (onboardingLoading) {
+  if (onboardingLoading || (dashboardLoading && !initialLoadComplete)) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
@@ -273,7 +281,12 @@ export default function Dashboard() {
   }
 
   // Show empty dashboard if no profile data is loaded (after loading is complete)
-  if (!onboardingLoading && !userProfile) {
+  if (
+    !onboardingLoading &&
+    !dashboardLoading &&
+    initialLoadComplete &&
+    !userProfile
+  ) {
     return (
       <EmptyDashboard
         onStartOnboarding={handleStartOnboarding}
@@ -287,7 +300,7 @@ export default function Dashboard() {
   const currentCreditScore = creditScore || 0; // Show 0 if no credit score
 
   // Debug logging
-  console.log("Dashboard render:", {
+  debug.log("Dashboard render:", {
     user: user?.email,
     hasProfile,
     userProfile: userProfile ? "exists" : "null",
@@ -330,7 +343,7 @@ export default function Dashboard() {
                   .replace(/\b\w/g, (l) => l.toUpperCase())
               : "Employee"
           : "Complete profile to see income",
-      icon: DollarSign,
+      icon: DollarSign, // This represents money/income, not specifically dollars
       color:
         userProfile && !onboardingLoading ? "text-green-600" : "text-gray-400",
       change:
@@ -389,13 +402,42 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background py-8">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
-        {/* Profile Reminder Banner */}
-        {showReminder && (
-          <ProfileReminder
-            onComplete={handleStartOnboarding}
-            onDismiss={dismissReminder}
-            variant="banner"
-          />
+        {/* Profile Reminder Banner - Show when no profile but don't block access */}
+        {(!userProfile || showReminder) && (
+          <div className="mb-6 p-4 bg-gradient-to-r from-teal-50 to-blue-50 border border-teal-200 rounded-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 bg-teal-100 rounded-lg flex items-center justify-center">
+                  <User className="w-5 h-5 text-teal-600" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-teal-900">
+                    Complete Your Profile
+                  </h3>
+                  <p className="text-sm text-teal-700">
+                    Set up your financial profile to get personalized insights
+                    and recommendations
+                  </p>
+                </div>
+              </div>
+              <div className="flex space-x-2">
+                {showReminder && (
+                  <button
+                    onClick={dismissReminder}
+                    className="px-3 py-1 text-sm text-teal-600 hover:text-teal-800"
+                  >
+                    Dismiss
+                  </button>
+                )}
+                <button
+                  onClick={handleStartOnboarding}
+                  className="px-4 py-2 bg-teal-600 text-white text-sm rounded-lg hover:bg-teal-700 transition-colors"
+                >
+                  Set Up Profile
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Header */}

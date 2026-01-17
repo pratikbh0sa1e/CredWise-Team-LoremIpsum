@@ -20,6 +20,7 @@ import {
 import useStore from "../store/useStore";
 import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
+import debug from "../lib/debug";
 import toast from "react-hot-toast";
 
 const employmentTypes = [
@@ -81,7 +82,7 @@ export default function ProfileSetup() {
     const loadProfile = async () => {
       if (!user) return;
 
-      console.log(
+      debug.log(
         "ProfileSetup: User changed, loading fresh profile data for user:",
         user.email,
       );
@@ -96,15 +97,12 @@ export default function ProfileSetup() {
         ) {
           const profile = profileResponse.data[0];
           setUserProfile(profile);
-          console.log(
-            "ProfileSetup: Loaded profile from backend:",
-            profile.name,
-          );
+          debug.log("ProfileSetup: Loaded profile from backend:", profile.name);
         } else if (isMounted) {
-          console.log("ProfileSetup: No profile found for user:", user.email);
+          debug.log("ProfileSetup: No profile found for user:", user.email);
         }
       } catch (error) {
-        console.error("ProfileSetup: Error loading profile:", error);
+        debug.error("ProfileSetup: Error loading profile:", error);
       }
     };
 
@@ -199,14 +197,14 @@ export default function ProfileSetup() {
           );
 
           // In production, you might want to require additional verification
-          console.warn("Fraud detection alert:", fraudCheck.data);
+          debug.warn("Fraud detection alert:", fraudCheck.data);
         } else if (fraudCheck.data.total_alerts > 0) {
           toast.warning(
             "Profile created with verification notes. Our team may contact you for additional verification.",
           );
         }
       } catch (error) {
-        console.warn("Fraud detection unavailable:", error);
+        debug.warn("Fraud detection unavailable:", error);
         // Continue with profile creation even if fraud detection fails
       }
 
@@ -227,7 +225,7 @@ export default function ProfileSetup() {
       setUserProfile(response.data);
       navigate("/dashboard");
     } catch (error) {
-      console.error("Error saving profile:", error);
+      debug.error("Error saving profile:", error);
       toast.error("Failed to save profile. Please try again.");
     } finally {
       setLoading(false);

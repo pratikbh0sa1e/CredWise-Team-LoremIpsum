@@ -48,6 +48,9 @@ export const useOnboarding = () => {
     try {
       setOnboardingStatus((prev) => ({ ...prev, isLoading: true }));
 
+      // Add a small delay to prevent rapid state changes
+      await new Promise((resolve) => setTimeout(resolve, 200));
+
       // Check if user has completed profile
       const profilesResponse = await apiEndpoints.getAllProfiles();
       const userProfiles = profilesResponse.data || [];

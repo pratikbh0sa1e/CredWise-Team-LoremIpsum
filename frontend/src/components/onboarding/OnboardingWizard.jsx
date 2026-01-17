@@ -25,6 +25,7 @@ import ValidatedInput from "../forms/ValidatedInput";
 import { ValidationUtils } from "../../lib/validation";
 import { apiEndpoints } from "../../lib/api";
 import { useAuth } from "../../contexts/AuthContext";
+import debug from "../../lib/debug";
 import toast from "react-hot-toast";
 
 const OnboardingWizard = ({ onComplete, onSkip }) => {
@@ -221,7 +222,7 @@ const OnboardingWizard = ({ onComplete, onSkip }) => {
         onComplete(response.data);
       }
     } catch (error) {
-      console.error("Error creating profile:", error);
+      debug.error("Error creating profile:", error);
       toast.error("Failed to create profile. Please try again.");
     } finally {
       setIsSubmitting(false);

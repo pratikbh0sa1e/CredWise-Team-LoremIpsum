@@ -12,6 +12,7 @@ import { Label } from "../components/ui/label";
 import { Settings, Users, TrendingUp, AlertCircle, Shield } from "lucide-react";
 import { apiEndpoints } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
+import debug from "../lib/debug";
 import toast from "react-hot-toast";
 
 export default function AdminPanel() {
@@ -55,7 +56,7 @@ export default function AdminPanel() {
       const response = await apiEndpoints.getAdminProfiles();
       setUserProfiles(response.data.profiles || []);
     } catch (error) {
-      console.error("Error loading user profiles:", error);
+      debug.error("Error loading user profiles:", error);
       toast.error("Failed to load user profiles");
     } finally {
       setLoading(false);
@@ -92,7 +93,7 @@ export default function AdminPanel() {
       setSelectedUser(null);
       setNewCreditScore("");
     } catch (error) {
-      console.error("Error updating credit score:", error);
+      debug.error("Error updating credit score:", error);
       toast.error("Failed to update credit score");
     } finally {
       setUpdating(false);

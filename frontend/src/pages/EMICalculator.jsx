@@ -23,6 +23,7 @@ import {
   safeCalculation,
 } from "../lib/utils";
 import { apiEndpoints } from "../lib/api";
+import debug from "../lib/debug";
 import {
   PieChart as RechartsPieChart,
   Pie,
@@ -106,7 +107,7 @@ export default function EMICalculator() {
 
         setAiLoanRecommendations(aiRecommendations.data);
       } catch (error) {
-        console.warn("AI recommendations unavailable:", error);
+        debug.warn("AI recommendations unavailable:", error);
       }
 
       // Get market intelligence for current loan type
@@ -114,10 +115,10 @@ export default function EMICalculator() {
         const marketData = await apiEndpoints.aiMarketIntelligence();
         setMarketIntelligence(marketData.data);
       } catch (error) {
-        console.warn("Market intelligence unavailable:", error);
+        debug.warn("Market intelligence unavailable:", error);
       }
     } catch (error) {
-      console.error("Error calculating EMI:", error);
+      debug.error("Error calculating EMI:", error);
     } finally {
       setLoading(false);
     }

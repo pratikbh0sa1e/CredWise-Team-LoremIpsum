@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import LoginForm from "../components/auth/LoginForm";
@@ -7,25 +7,66 @@ import SignupForm from "../components/auth/SignupForm";
 const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [shouldRedirect, setShouldRedirect] = useState(false);
   const { login, signup, isAuthenticated } = useAuth();
 
-  // Redirect if already authenticated
-  if (isAuthenticated) {
+  // Only redirect after a successful login, not immediately when isAuthenticated changes
+  useEffect(() => {
+    if (isAuthenticated && shouldRedirect) {
+      // Small delay to ensure any error states are cleared
+      const timer = setTimeout(() => {
+        setShouldRedirect(false);
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isAuthenticated, shouldRedirect]);
+
+  // Redirect if already authenticated and not during login process
+  if (isAuthenticated && !loading && shouldRedirect) {
     return <Navigate to="/dashboard" replace />;
   }
 
   const handleLogin = async (email, password, rememberMe = false) => {
     setLoading(true);
-    const result = await login(email, password, rememberMe);
-    setLoading(false);
-    return result;
+    setShouldRedirect(false); // Reset redirect flag
+
+    try {
+      const result = await login(email, password, rememberMe);
+
+      if (result.success) {
+        // Only set redirect flag on success, with a small delay to ensure UI updates
+        setTimeout(() => {
+          setShouldRedirect(true);
+        }, 500); // Give time for success messages to show
+      } else {
+        // Don't redirect on failure, let the error display
+        setShouldRedirect(false);
+      }
+
+      return result;
+    } catch (error) {
+      setShouldRedirect(false); // Ensure no redirect on error
+      return { success: false, error: "An unexpected error occurred" };
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSignup = async (email, password, fullName) => {
     setLoading(true);
-    const result = await signup(email, password, fullName);
-    setLoading(false);
-    return result;
+    setShouldRedirect(false); // Reset redirect flag
+
+    try {
+      const result = await signup(email, password, fullName);
+
+      if (result.success) {
+        setShouldRedirect(true); // Only set redirect flag on success
+      }
+
+      return result;
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
