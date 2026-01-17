@@ -21,8 +21,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.getItem("credwise_refresh_token"),
   );
 
-  // Get store reset function
+  // Get store reset functions
   const resetStore = useStore((state) => state.reset);
+  const fullResetStore = useStore((state) => state.fullReset);
 
   // Set up API interceptor for authentication
   useEffect(() => {
@@ -101,9 +102,6 @@ export const AuthProvider = ({ children }) => {
     console.log("AuthContext: Login attempt started", { email, rememberMe });
 
     try {
-      // Clear any existing user data before login
-      resetStore();
-
       const response = await api.post("/auth/login", {
         email,
         password,
@@ -226,15 +224,9 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem("credwise_refresh_token");
       delete api.defaults.headers.common["Authorization"];
 
-      // Clear all user-specific data from store
+      // Clear UI state but preserve user-specific data (onboarding completion, etc.)
+      // Profile data will be fetched fresh from DB on next login
       resetStore();
-
-      // Clear onboarding data for all users
-      Object.keys(localStorage).forEach((key) => {
-        if (key.startsWith("onboarding_")) {
-          localStorage.removeItem(key);
-        }
-      });
 
       toast.success("Logged out successfully");
     }

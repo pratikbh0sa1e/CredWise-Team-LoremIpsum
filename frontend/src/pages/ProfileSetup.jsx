@@ -74,6 +74,47 @@ export default function ProfileSetup() {
     }
   }, [userProfile, user]);
 
+  // Load user profile when user changes
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProfile = async () => {
+      if (!user) return;
+
+      console.log(
+        "ProfileSetup: User changed, loading fresh profile data for user:",
+        user.email,
+      );
+      setUserProfile(null);
+
+      try {
+        const profileResponse = await apiEndpoints.getAllProfiles();
+        if (
+          profileResponse.data &&
+          profileResponse.data.length > 0 &&
+          isMounted
+        ) {
+          const profile = profileResponse.data[0];
+          setUserProfile(profile);
+          console.log(
+            "ProfileSetup: Loaded profile from backend:",
+            profile.name,
+          );
+        } else if (isMounted) {
+          console.log("ProfileSetup: No profile found for user:", user.email);
+        }
+      } catch (error) {
+        console.error("ProfileSetup: Error loading profile:", error);
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id]);
+
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {

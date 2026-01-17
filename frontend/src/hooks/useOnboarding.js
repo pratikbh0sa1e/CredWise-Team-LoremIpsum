@@ -13,8 +13,19 @@ export const useOnboarding = () => {
   });
 
   useEffect(() => {
-    checkOnboardingStatus();
-  }, [user]);
+    if (user) {
+      checkOnboardingStatus();
+    } else {
+      // Clear onboarding status when no user
+      setOnboardingStatus({
+        isRequired: false,
+        isLoading: false,
+        hasProfile: false,
+        profileData: null,
+        showReminder: false,
+      });
+    }
+  }, [user?.id]); // Use user.id to trigger when user actually changes
 
   const checkOnboardingStatus = async () => {
     if (!user) {

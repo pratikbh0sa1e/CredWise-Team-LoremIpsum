@@ -40,7 +40,8 @@ const useStore = create(
       setWhatIfResults: (results) => set({ whatIfResults: results }),
 
       // Reset all data
-      reset: () =>
+      reset: () => {
+        // Clear the state
         set({
           user: null,
           isAuthenticated: false,
@@ -50,7 +51,29 @@ const useStore = create(
           emiCalculation: null,
           whatIfResults: null,
           error: null,
-        }),
+        });
+
+        // Only clear the persisted storage on logout, not on every login
+        // This preserves user-specific data like onboarding completion
+      },
+
+      // Complete reset for logout - clears everything including persistence
+      fullReset: () => {
+        // Clear the state
+        set({
+          user: null,
+          isAuthenticated: false,
+          userProfile: null,
+          creditScore: null,
+          loanEligibility: null,
+          emiCalculation: null,
+          whatIfResults: null,
+          error: null,
+        });
+
+        // Clear persisted storage completely
+        localStorage.removeItem("credwise-storage");
+      },
 
       // Computed values
       getFinancialHealth: () => {
@@ -99,9 +122,10 @@ const useStore = create(
     {
       name: "credwise-storage",
       partialize: (state) => ({
+        // Only persist authentication state, not user-specific data
         user: state.user,
         isAuthenticated: state.isAuthenticated,
-        userProfile: state.userProfile,
+        // Remove userProfile from persistence - it should be loaded fresh for each user
       }),
     },
   ),
