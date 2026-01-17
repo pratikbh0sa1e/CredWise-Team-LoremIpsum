@@ -1,44 +1,91 @@
-import React, { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Menu, X, Brain, User, Calculator, CheckCircle, TrendingUp, BarChart3, GitCompare, LogOut, Settings } from 'lucide-react'
-import { Button } from './ui/button'
-import { cn } from '@/lib/utils'
-import { useAuth } from '../contexts/AuthContext'
+import React, { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import {
+  Menu,
+  X,
+  Brain,
+  User,
+  Calculator,
+  CheckCircle,
+  TrendingUp,
+  BarChart3,
+  GitCompare,
+  LogOut,
+  Settings,
+} from "lucide-react";
+import { Button } from "./ui/button";
+import { cn } from "../lib/utils";
+import { useAuth } from "../contexts/AuthContext";
 
 const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: BarChart3 },
-  { name: 'EMI Calculator', href: '/emi-calculator', icon: Calculator },
-  { name: 'Eligibility Check', href: '/eligibility-checker', icon: CheckCircle },
-  { name: 'What-If Simulator', href: '/what-if-simulator', icon: TrendingUp },
-  { name: 'Credit Tracker', href: '/credit-tracker', icon: BarChart3 },
-  { name: 'Loan Comparison', href: '/loan-comparison', icon: GitCompare },
-]
+  {
+    name: "Dashboard",
+    shortName: "Dashboard",
+    href: "/dashboard",
+    icon: BarChart3,
+  },
+  {
+    name: "EMI Calculator",
+    shortName: "EMI Calc",
+    href: "/emi-calculator",
+    icon: Calculator,
+  },
+  {
+    name: "Eligibility Check",
+    shortName: "Eligibility",
+    href: "/eligibility-checker",
+    icon: CheckCircle,
+  },
+  {
+    name: "What-If Simulator",
+    shortName: "What-If",
+    href: "/what-if-simulator",
+    icon: TrendingUp,
+  },
+  {
+    name: "Credit Tracker",
+    shortName: "Credit",
+    href: "/credit-tracker",
+    icon: BarChart3,
+  },
+  {
+    name: "Loan Comparison",
+    shortName: "Compare",
+    href: "/loan-comparison",
+    icon: GitCompare,
+  },
+];
 
 export default function Navbar() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const location = useLocation()
-  const { user, logout } = useAuth()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const location = useLocation();
+  const { user, logout } = useAuth();
 
   const handleLogout = () => {
-    logout()
-    setUserMenuOpen(false)
-    setMobileMenuOpen(false)
-  }
+    logout();
+    setUserMenuOpen(false);
+    setMobileMenuOpen(false);
+  };
 
   return (
     <header className="bg-white/95 backdrop-blur-md border-b border-stone-200 sticky top-0 z-50">
-      <nav className="mx-auto flex max-w-7xl items-center justify-between p-6 lg:px-8" aria-label="Global">
+      <nav
+        className="mx-auto flex max-w-7xl items-center justify-between p-4 lg:px-6 xl:px-8"
+        aria-label="Global"
+      >
         <div className="flex lg:flex-1">
           <Link to="/" className="-m-1.5 p-1.5 flex items-center space-x-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600">
               <span className="text-sm font-bold text-white">CW</span>
             </div>
-            <span className="text-xl font-heading font-bold text-stone-900">CredWise</span>
+            <span className="text-xl font-heading font-bold text-stone-900">
+              CredWise
+            </span>
           </Link>
         </div>
-        
-        <div className="flex lg:hidden">
+
+        <div className="flex md:hidden">
           <button
             type="button"
             className="-m-2.5 inline-flex items-center justify-center rounded-md p-2.5 text-stone-700"
@@ -48,28 +95,29 @@ export default function Navbar() {
             <Menu className="h-6 w-6" aria-hidden="true" />
           </button>
         </div>
-        
-        <div className="hidden lg:flex lg:gap-x-8">
+
+        <div className="hidden lg:flex lg:gap-x-4 xl:gap-x-6">
           {navigation.map((item) => {
-            const Icon = item.icon
+            const Icon = item.icon;
             return (
               <Link
                 key={item.name}
                 to={item.href}
                 className={cn(
-                  "flex items-center space-x-2 text-sm font-medium leading-6 px-3 py-2 rounded-lg transition-colors",
+                  "flex items-center space-x-2 text-sm font-medium leading-6 px-2 xl:px-3 py-2 rounded-lg transition-colors whitespace-nowrap",
                   location.pathname === item.href
                     ? "text-teal-600 bg-teal-50"
-                    : "text-stone-600 hover:text-stone-900 hover:bg-stone-50"
+                    : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
                 )}
               >
-                <Icon className="h-4 w-4" />
-                <span>{item.name}</span>
+                <Icon className="h-4 w-4 flex-shrink-0" />
+                <span className="hidden xl:block">{item.name}</span>
+                <span className="xl:hidden text-xs">{item.shortName}</span>
               </Link>
-            )
+            );
           })}
         </div>
-        
+
         <div className="hidden lg:flex lg:flex-1 lg:justify-end lg:gap-x-4 lg:items-center">
           {user && (
             <div className="relative">
@@ -79,16 +127,18 @@ export default function Navbar() {
               >
                 <div className="w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center">
                   <span className="text-white text-sm font-medium">
-                    {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                    {user.full_name?.charAt(0)?.toUpperCase() || "U"}
                   </span>
                 </div>
                 <span className="hidden sm:block">{user.full_name}</span>
               </button>
-              
+
               {userMenuOpen && (
                 <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-stone-200 py-1 z-50">
                   <div className="px-4 py-2 border-b border-stone-100">
-                    <p className="text-sm font-medium text-stone-900">{user.full_name}</p>
+                    <p className="text-sm font-medium text-stone-900">
+                      {user.full_name}
+                    </p>
                     <p className="text-xs text-stone-500">{user.email}</p>
                   </div>
                   <Link
@@ -112,10 +162,10 @@ export default function Navbar() {
           )}
         </div>
       </nav>
-      
+
       {/* Mobile menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden">
+        <div className="md:hidden">
           <div className="fixed inset-0 z-50" />
           <div className="fixed inset-y-0 right-0 z-50 w-full overflow-y-auto bg-white px-6 py-6 sm:max-w-sm sm:ring-1 sm:ring-stone-900/10">
             <div className="flex items-center justify-between">
@@ -123,7 +173,9 @@ export default function Navbar() {
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600">
                   <span className="text-sm font-bold text-white">CW</span>
                 </div>
-                <span className="text-xl font-heading font-bold text-stone-900">CredWise</span>
+                <span className="text-xl font-heading font-bold text-stone-900">
+                  CredWise
+                </span>
               </Link>
               <button
                 type="button"
@@ -141,20 +193,22 @@ export default function Navbar() {
                     <div className="flex items-center space-x-3 px-3 py-2">
                       <div className="w-10 h-10 bg-teal-600 rounded-full flex items-center justify-center">
                         <span className="text-white font-medium">
-                          {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                          {user.full_name?.charAt(0)?.toUpperCase() || "U"}
                         </span>
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-stone-900">{user.full_name}</p>
+                        <p className="text-sm font-medium text-stone-900">
+                          {user.full_name}
+                        </p>
                         <p className="text-xs text-stone-500">{user.email}</p>
                       </div>
                     </div>
                   </div>
                 )}
-                
+
                 <div className="space-y-2 py-6">
                   {navigation.map((item) => {
-                    const Icon = item.icon
+                    const Icon = item.icon;
                     return (
                       <Link
                         key={item.name}
@@ -163,17 +217,17 @@ export default function Navbar() {
                           "flex items-center space-x-3 rounded-lg px-3 py-2 text-base font-semibold leading-7",
                           location.pathname === item.href
                             ? "text-teal-600 bg-teal-50"
-                            : "text-stone-900 hover:bg-stone-50"
+                            : "text-stone-900 hover:bg-stone-50",
                         )}
                         onClick={() => setMobileMenuOpen(false)}
                       >
                         <Icon className="h-5 w-5" />
                         <span>{item.name}</span>
                       </Link>
-                    )
+                    );
                   })}
                 </div>
-                
+
                 <div className="py-6 space-y-2">
                   <Link
                     to="/profile-setup"
@@ -196,14 +250,14 @@ export default function Navbar() {
           </div>
         </div>
       )}
-      
+
       {/* Click outside to close user menu */}
       {userMenuOpen && (
-        <div 
-          className="fixed inset-0 z-40" 
+        <div
+          className="fixed inset-0 z-40"
           onClick={() => setUserMenuOpen(false)}
         />
       )}
     </header>
-  )
+  );
 }

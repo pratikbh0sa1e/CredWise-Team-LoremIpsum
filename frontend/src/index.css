@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -34,10 +34,17 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-feature-settings:
+      "rlig" 1,
+      "calt" 1;
   }
-  
-  h1, h2, h3, h4, h5, h6 {
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     @apply font-heading;
   }
 }
@@ -46,23 +53,23 @@
   .dashboard-card {
     @apply bg-white rounded-2xl border border-stone-200 shadow-sm p-6 flex flex-col h-full transition-all duration-300 hover:shadow-md hover:border-teal-100;
   }
-  
+
   .stat-card {
     @apply bg-white p-6 rounded-2xl border border-stone-100 shadow-sm flex flex-col justify-between;
   }
-  
+
   .feature-card {
     @apply relative overflow-hidden bg-white p-8 rounded-3xl border border-stone-200 hover:border-teal-500/30 transition-all duration-500;
   }
-  
+
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-primary/90 h-11 px-8 rounded-full font-semibold shadow-sm transition-transform active:scale-95;
   }
-  
+
   .btn-secondary {
     @apply bg-white text-stone-700 border border-stone-200 hover:bg-stone-50 h-11 px-6 rounded-full font-medium transition-colors;
   }
-  
+
   .input-field {
     @apply h-12 rounded-xl border-stone-200 bg-stone-50 focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all;
   }
