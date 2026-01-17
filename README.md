@@ -2,7 +2,7 @@
 
 **Explainable AI-Powered Credit Health & Loan Guidance Platform**
 
-A comprehensive, production-ready fintech web application that leverages advanced artificial intelligence to help users understand their credit health, explore loan options, and make informed financial decisions through transparent, explainable AI.
+A comprehensive, production-ready fintech web application that leverages advanced artificial intelligence to help users understand their credit health, explore loan options, and make informed financial decisions through transparent, explainable Artificial Intelligence.
 
 ## 🚀 Key Achievements
 
