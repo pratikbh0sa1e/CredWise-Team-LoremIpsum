@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { User, Sparkles } from "lucide-react";
 import { apiEndpoints } from "../../lib/api";
 import { useAuth } from "../../contexts/AuthContext";
+import debug from "../../lib/debug";
 import toast from "react-hot-toast";
 
 const SimpleOnboarding = ({ onComplete, onSkip }) => {
@@ -39,7 +40,7 @@ const SimpleOnboarding = ({ onComplete, onSkip }) => {
         onComplete(response.data);
       }
     } catch (error) {
-      console.error("Error creating profile:", error);
+      debug.error("Error creating profile:", error);
       toast.error("Failed to create profile. Please try again.");
     } finally {
       setIsSubmitting(false);

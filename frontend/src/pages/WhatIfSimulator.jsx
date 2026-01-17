@@ -29,6 +29,7 @@ import {
 import useStore from "../store/useStore";
 import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
+import debug from "../lib/debug";
 import {
   LineChart,
   Line,
@@ -53,7 +54,7 @@ export default function WhatIfSimulator() {
     const loadProfile = async () => {
       if (!user) return;
 
-      console.log(
+      debug.log(
         "WhatIfSimulator: User changed, loading fresh profile data for user:",
         user.email,
       );
@@ -68,18 +69,15 @@ export default function WhatIfSimulator() {
         ) {
           const profile = profileResponse.data[0];
           setUserProfile(profile);
-          console.log(
+          debug.log(
             "WhatIfSimulator: Loaded profile from backend:",
             profile.name,
           );
         } else if (isMounted) {
-          console.log(
-            "WhatIfSimulator: No profile found for user:",
-            user.email,
-          );
+          debug.log("WhatIfSimulator: No profile found for user:", user.email);
         }
       } catch (error) {
-        console.error("WhatIfSimulator: Error loading profile:", error);
+        debug.error("WhatIfSimulator: Error loading profile:", error);
       }
     };
 
@@ -152,7 +150,7 @@ export default function WhatIfSimulator() {
         },
       ]);
     } catch (error) {
-      console.error("Error running simulation:", error);
+      debug.error("Error running simulation:", error);
     } finally {
       setLoading(false);
     }

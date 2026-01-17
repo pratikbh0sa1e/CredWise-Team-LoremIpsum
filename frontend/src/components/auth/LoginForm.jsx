@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Eye, EyeOff, Mail, Lock, LogIn, AlertCircle } from "lucide-react";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
@@ -17,6 +17,42 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
   const [touched, setTouched] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loginError, setLoginError] = useState(""); // Add login error state
+  const [errorTimestamp, setErrorTimestamp] = useState(null); // Track when error was set
+
+  // Persistent error handling - restore error from localStorage if it exists
+  useEffect(() => {
+    const savedError = localStorage.getItem("credwise_login_error");
+    const savedTimestamp = localStorage.getItem(
+      "credwise_login_error_timestamp",
+    );
+
+    if (savedError && savedTimestamp) {
+      const errorAge = Date.now() - parseInt(savedTimestamp);
+      // Only restore error if it's less than 30 seconds old
+      if (errorAge < 30000) {
+        setLoginError(savedError);
+        setErrorTimestamp(new Date(parseInt(savedTimestamp)));
+      } else {
+        // Clear old errors
+        localStorage.removeItem("credwise_login_error");
+        localStorage.removeItem("credwise_login_error_timestamp");
+      }
+    }
+  }, []);
+
+  // Save error to localStorage when it changes
+  useEffect(() => {
+    if (loginError) {
+      localStorage.setItem("credwise_login_error", loginError);
+      localStorage.setItem(
+        "credwise_login_error_timestamp",
+        Date.now().toString(),
+      );
+    } else {
+      localStorage.removeItem("credwise_login_error");
+      localStorage.removeItem("credwise_login_error_timestamp");
+    }
+  }, [loginError]);
 
   // Validation rules
   const validationRules = {
@@ -97,17 +133,37 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
   };
 
   const handleSubmit = async (e) => {
+    // Prevent all default behaviors
     e.preventDefault();
+    e.stopPropagation();
 
+    // Additional safety measures to prevent form refresh
+    if (e.target) {
+      e.target.preventDefault?.();
+    }
+
+    // Validate form first
     if (!validateForm()) {
-      toast.error("Please fix the errors in the form");
-      return;
+      const validationError = "Please fix the errors in the form";
+      setLoginError(validationError);
+      toast.error(validationError, {
+        duration: 4000,
+        style: {
+          background: "#fef2f2",
+          color: "#b91c1c",
+          border: "1px solid #fecaca",
+        },
+      });
+      return false;
+    }
+
+    // Prevent multiple submissions
+    if (isSubmitting || loading) {
+      return false;
     }
 
     setIsSubmitting(true);
     setLoginError(""); // Clear previous login errors
-
-    console.log("LoginForm: Starting login attempt...");
 
     try {
       const result = await onLogin(
@@ -116,23 +172,65 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
         formData.rememberMe,
       );
 
-      console.log("LoginForm: Login result received:", result);
+      if (!result || !result.success) {
+        const errorMessage =
+          result?.error || "Login failed - please check your credentials";
 
-      if (!result.success) {
-        console.log("LoginForm: Setting login error:", result.error);
-        setLoginError(result.error || "Login failed");
-        // Don't show toast here as AuthContext already shows it
+        // Set error state immediately with timestamp
+        setLoginError(errorMessage);
+        setErrorTimestamp(new Date());
+
+        // Show toast with enhanced styling and longer duration
+        toast.error(errorMessage, {
+          duration: 8000, // Longer duration for better visibility
+          position: "top-center",
+          style: {
+            background: "#fef2f2",
+            color: "#b91c1c",
+            border: "2px solid #fecaca",
+            borderRadius: "8px",
+            padding: "16px",
+            fontSize: "14px",
+            fontWeight: "500",
+            boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)",
+          },
+          iconTheme: {
+            primary: "#b91c1c",
+            secondary: "#fef2f2",
+          },
+        });
+
+        // Force a small delay to ensure error state is visible
+        await new Promise((resolve) => setTimeout(resolve, 100));
       } else {
-        console.log("LoginForm: Login successful");
+        setLoginError(""); // Clear errors on success
+
+        // Show success toast
+        toast.success("Login successful! Redirecting...", {
+          duration: 2000,
+          position: "top-center",
+        });
       }
     } catch (error) {
-      console.error("LoginForm: Unexpected error:", error);
-      const errorMessage = "An unexpected error occurred";
+      const errorMessage = "An unexpected error occurred. Please try again.";
       setLoginError(errorMessage);
-      toast.error(errorMessage);
+      setErrorTimestamp(new Date());
+
+      toast.error(errorMessage, {
+        duration: 6000,
+        position: "top-center",
+        style: {
+          background: "#fef2f2",
+          color: "#b91c1c",
+          border: "2px solid #fecaca",
+        },
+      });
     } finally {
       setIsSubmitting(false);
     }
+
+    // Explicitly prevent any default form behavior
+    return false;
   };
 
   const isFormValid = Object.keys(validationRules).every(
@@ -151,30 +249,50 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
         <p className="text-stone-600">Sign in to your CredWise account</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Login Error Display */}
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-6"
+        noValidate
+        autoComplete="off"
+        method="post"
+        action="javascript:void(0);"
+      >
+        {/* Enhanced Login Error Display */}
         {loginError && (
-          <div
-            style={{
-              padding: "16px",
-              backgroundColor: "#fef2f2",
-              border: "1px solid #fecaca",
-              borderRadius: "8px",
-              marginBottom: "24px",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <AlertCircle
-                style={{
-                  height: "16px",
-                  width: "16px",
-                  color: "#dc2626",
-                  flexShrink: 0,
-                }}
-              />
-              <p style={{ margin: 0, fontSize: "14px", color: "#b91c1c" }}>
-                {loginError}
-              </p>
+          <div className="mb-6 p-4 bg-red-50 border-2 border-red-300 rounded-lg shadow-sm animate-pulse">
+            <div className="flex items-start space-x-3">
+              <AlertCircle className="h-6 w-6 text-red-600 flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <h4 className="text-base font-semibold text-red-800 mb-1">
+                  Login Failed
+                </h4>
+                <p className="text-sm text-red-700 leading-relaxed">
+                  {loginError}
+                </p>
+                <div className="mt-2 text-xs text-red-600">
+                  <p>• Double-check your email and password</p>
+                  <p>• Make sure Caps Lock is off</p>
+                  <p>• Try copying and pasting your credentials</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLoginError("")}
+                className="text-red-400 hover:text-red-600 transition-colors"
+                aria-label="Dismiss error"
+              >
+                <svg
+                  className="w-4 h-4"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </button>
             </div>
           </div>
         )}
@@ -232,6 +350,16 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
           type="submit"
           className="w-full bg-teal-600 hover:bg-teal-700 text-white py-3"
           disabled={loading || isSubmitting || !isFormValid}
+          onMouseDown={(e) => e.preventDefault()} // Prevent any mouse-based submission
+          onClick={(e) => {
+            // Additional safety check
+            if (loading || isSubmitting || !isFormValid) {
+              e.preventDefault();
+              e.stopPropagation();
+              return false;
+            }
+            // Let the form onSubmit handle the actual submission
+          }}
         >
           {loading || isSubmitting ? (
             <div className="flex items-center space-x-2">

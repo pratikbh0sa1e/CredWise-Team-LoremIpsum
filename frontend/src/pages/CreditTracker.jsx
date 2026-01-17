@@ -24,6 +24,7 @@ import {
 import useStore from "../store/useStore";
 import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
+import debug from "../lib/debug";
 import {
   LineChart,
   Line,
@@ -137,7 +138,7 @@ export default function CreditTracker() {
     const loadProfile = async () => {
       if (!user) return;
 
-      console.log(
+      debug.log(
         "CreditTracker: User changed, loading fresh profile data for user:",
         user.email,
       );
@@ -152,15 +153,15 @@ export default function CreditTracker() {
         ) {
           const profile = profileResponse.data[0];
           setUserProfile(profile);
-          console.log(
+          debug.log(
             "CreditTracker: Loaded profile from backend:",
             profile.name,
           );
         } else if (isMounted) {
-          console.log("CreditTracker: No profile found for user:", user.email);
+          debug.log("CreditTracker: No profile found for user:", user.email);
         }
       } catch (error) {
-        console.error("CreditTracker: Error loading profile:", error);
+        debug.error("CreditTracker: Error loading profile:", error);
       }
     };
 
@@ -181,7 +182,7 @@ export default function CreditTracker() {
 
       // Only load data if we have a user profile
       if (!userProfile) {
-        console.log(
+        debug.log(
           "CreditTracker: No user profile available, skipping data load",
         );
         setLoading(false);
@@ -201,7 +202,7 @@ export default function CreditTracker() {
         }
       }
     } catch (error) {
-      console.error("Error loading credit data:", error);
+      debug.error("Error loading credit data:", error);
       // Use mock data for demo
       const mockData = generateMockCreditHistory();
       setCreditHistory(mockData);

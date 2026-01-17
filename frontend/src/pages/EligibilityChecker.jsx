@@ -30,6 +30,7 @@ import {
 import useStore from "../store/useStore";
 import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
+import debug from "../lib/debug";
 
 const loanTypes = [
   { value: "personal", label: "Personal Loan", maxAmount: 1000000 },
@@ -48,7 +49,7 @@ export default function EligibilityChecker() {
     const loadProfile = async () => {
       if (!user) return;
 
-      console.log(
+      debug.log(
         "EligibilityChecker: User changed, loading fresh profile data for user:",
         user.email,
       );
@@ -63,7 +64,7 @@ export default function EligibilityChecker() {
         ) {
           const profile = profileResponse.data[0];
           setUserProfile(profile);
-          console.log(
+          debug.log(
             "EligibilityChecker: Loaded profile from backend:",
             profile.name,
           );
@@ -76,13 +77,13 @@ export default function EligibilityChecker() {
             existing_emis: profile.existing_emis || 5000,
           }));
         } else if (isMounted) {
-          console.log(
+          debug.log(
             "EligibilityChecker: No profile found for user:",
             user.email,
           );
         }
       } catch (error) {
-        console.error("EligibilityChecker: Error loading profile:", error);
+        debug.error("EligibilityChecker: Error loading profile:", error);
       }
     };
 
@@ -112,7 +113,7 @@ export default function EligibilityChecker() {
       const response = await apiEndpoints.checkEligibility(formData);
       setEligibilityResult(response.data);
     } catch (error) {
-      console.error("Error checking eligibility:", error);
+      debug.error("Error checking eligibility:", error);
     } finally {
       setLoading(false);
     }
