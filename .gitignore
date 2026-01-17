@@ -127,3 +127,7 @@ backend/user_profiles.json
 backend/credit_scores.json
 backend/.env
 frontend/.env
+.python-version
+main.py
+pyproject.toml
+uv.lock

@@ -12,10 +12,11 @@ import jwt
 from passlib.context import CryptContext
 import re
 import os
-from dotenv import load_dotenv
 from motor.motor_asyncio import AsyncIOMotorClient
 import logging
 from pathlib import Path
+from dotenv import load_dotenv
+load_dotenv()
 
 # Import AI models
 try:
@@ -34,7 +35,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 # Database setup
 try:
-    mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
+    mongo_url = os.environ.get('MONGO_URL')
     client = AsyncIOMotorClient(mongo_url)
     db = client[os.environ.get('DB_NAME', 'credwise')]
     DATABASE_AVAILABLE = True
