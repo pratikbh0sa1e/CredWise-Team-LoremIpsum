@@ -204,12 +204,6 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
         await new Promise((resolve) => setTimeout(resolve, 100));
       } else {
         setLoginError(""); // Clear errors on success
-
-        // Show success toast
-        toast.success("Login successful! Redirecting...", {
-          duration: 2000,
-          position: "top-center",
-        });
       }
     } catch (error) {
       const errorMessage = "An unexpected error occurred. Please try again.";

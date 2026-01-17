@@ -81,13 +81,9 @@ export default function Navbar() {
           className="flex items-center justify-between py-4 w-full"
           aria-label="Global"
         >
-          {/* LEFT SIDE: Logo + Navigation Links */}
-          <div className="flex items-center space-x-4 lg:space-x-6 flex-1 min-w-0">
-            {/* Logo */}
-            <Link
-              to="/"
-              className="-m-1.5 p-1.5 flex items-center space-x-3 flex-shrink-0"
-            >
+          {/* LEFT: Logo */}
+          <div className="flex items-center flex-shrink-0">
+            <Link to="/" className="-m-1.5 p-1.5 flex items-center space-x-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 shadow-sm">
                 <span className="text-sm font-bold text-white">CW</span>
               </div>
@@ -95,38 +91,38 @@ export default function Navbar() {
                 CredWise
               </span>
             </Link>
-
-            {/* Navigation Links - Full width with generous spacing */}
-            <div className="hidden lg:flex lg:gap-x-4 xl:gap-x-6 flex-1 justify-center max-w-4xl mx-auto">
-              {navigation.map((item) => {
-                const Icon = item.icon;
-
-                // Hide admin panel for non-admin users
-                if (item.href === "/admin" && !user?.is_admin) {
-                  return null;
-                }
-
-                return (
-                  <Link
-                    key={item.name}
-                    to={item.href}
-                    className={cn(
-                      "flex items-center justify-center space-x-2 text-sm font-medium leading-6 px-4 xl:px-5 py-2.5 rounded-lg transition-all duration-200 whitespace-nowrap flex-shrink-0 min-w-fit",
-                      location.pathname === item.href
-                        ? "text-teal-600 bg-teal-50 shadow-sm"
-                        : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
-                    )}
-                  >
-                    <Icon className="h-4 w-4 flex-shrink-0" />
-                    <span className="hidden xl:block">{item.name}</span>
-                    <span className="xl:hidden text-sm">{item.shortName}</span>
-                  </Link>
-                );
-              })}
-            </div>
           </div>
 
-          {/* RIGHT SIDE: Profile Menu - Far Right */}
+          {/* CENTER: Navigation Links */}
+          <div className="hidden lg:flex lg:gap-x-3 xl:gap-x-4 flex-1 justify-center max-w-3xl mx-8">
+            {navigation.map((item) => {
+              const Icon = item.icon;
+
+              // Hide admin panel for non-admin users
+              if (item.href === "/admin" && !user?.is_admin) {
+                return null;
+              }
+
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  className={cn(
+                    "flex items-center justify-center space-x-2 text-sm font-medium leading-6 px-3 xl:px-4 py-2.5 rounded-lg transition-all duration-200 whitespace-nowrap flex-shrink-0",
+                    location.pathname === item.href
+                      ? "text-teal-600 bg-teal-50 shadow-sm"
+                      : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
+                  )}
+                >
+                  <Icon className="h-4 w-4 flex-shrink-0" />
+                  <span className="hidden xl:block">{item.name}</span>
+                  <span className="xl:hidden text-sm">{item.shortName}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* RIGHT: Profile Menu */}
           <div className="flex items-center flex-shrink-0">
             {/* Mobile menu button */}
             <div className="flex lg:hidden mr-3">
