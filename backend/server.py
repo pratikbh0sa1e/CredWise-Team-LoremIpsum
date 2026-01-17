@@ -128,6 +128,7 @@ demo_users = {
         "full_name": "Admin User",
         "is_active": True,
         "is_verified": True,
+        "is_admin": True,  # Admin role flag
         "created_at": datetime.now(timezone.utc),
         "last_login": None,
         "login_attempts": 0,
@@ -313,6 +314,7 @@ class User(BaseModel):
     full_name: str
     is_active: bool
     is_verified: bool
+    is_admin: bool = False  # Admin role flag
     created_at: datetime
     last_login: Optional[datetime] = None
 
@@ -376,9 +378,11 @@ async def get_user_by_email(email: str) -> Optional[Dict]:
     if DATABASE_AVAILABLE:
         try:
             user = await db.users.find_one({"email": email}, {"_id": 0})
-            return user
+            if user:
+                return user
         except Exception:
             pass
+    
     return users_db.get(email)
 
 async def get_user_by_id(user_id: str) -> Optional[Dict]:
@@ -449,11 +453,20 @@ async def authenticate_user(email: str, password: str, request: Request) -> Opti
         return None
     
     # Check if account is locked
-    if user.get("locked_until") and datetime.now(timezone.utc) < user["locked_until"]:
-        raise HTTPException(
-            status_code=status.HTTP_423_LOCKED,
-            detail="Account is temporarily locked due to multiple failed login attempts"
-        )
+    locked_until = user.get("locked_until")
+    if locked_until:
+        # Ensure both datetimes are timezone-aware for comparison
+        current_time = datetime.now(timezone.utc)
+        if isinstance(locked_until, datetime):
+            # If locked_until is timezone-naive, make it timezone-aware
+            if locked_until.tzinfo is None:
+                locked_until = locked_until.replace(tzinfo=timezone.utc)
+            
+            if current_time < locked_until:
+                raise HTTPException(
+                    status_code=status.HTTP_423_LOCKED,
+                    detail="Account is temporarily locked due to multiple failed login attempts"
+                )
     
     # Check if account is active
     if not user.get("is_active", True):
@@ -521,6 +534,15 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         )
     
     return user
+
+async def get_admin_user(current_user: dict = Depends(get_current_user)):
+    """Get current user and verify admin privileges"""
+    if not current_user.get("is_admin", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required"
+        )
+    return current_user
 
 # ==================== HELPER FUNCTIONS ====================
 
@@ -641,6 +663,7 @@ async def login(user_credentials: UserLogin, request: Request):
         "full_name": user["full_name"],
         "is_active": user["is_active"],
         "is_verified": user.get("is_verified", False),
+        "is_admin": user.get("is_admin", False),  # Include admin flag
         "created_at": user["created_at"],
         "last_login": user.get("last_login")
     }
@@ -735,6 +758,7 @@ async def get_current_user_info(current_user: dict = Depends(get_current_user)):
         full_name=current_user["full_name"],
         is_active=current_user["is_active"],
         is_verified=current_user.get("is_verified", False),
+        is_admin=current_user.get("is_admin", False),  # Include admin flag
         created_at=current_user["created_at"],
         last_login=current_user.get("last_login")
     )
@@ -863,17 +887,51 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
             calculated_score = 600 + income_score + age_bonus - debt_penalty
             profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))
         
-        # Store in memory for demo
-        if 'user_profiles_memory' not in globals():
-            global user_profiles_memory
-            user_profiles_memory = {}
-        user_profiles_memory[current_user['id']] = profile_dict
+        # Store in persistent storage (database or file-based fallback)
+        if DATABASE_AVAILABLE:
+            try:
+                # Store in database
+                await db.user_profiles.insert_one(profile_dict)
+                logger.info(f"Profile stored in database for user {current_user['id']}")
+            except Exception as e:
+                logger.warning(f"Database storage failed, using file fallback: {e}")
+                # Fallback to file storage
+                import json
+                profiles_file = ROOT_DIR / 'user_profiles.json'
+                try:
+                    if profiles_file.exists():
+                        with open(profiles_file, 'r') as f:
+                            profiles_data = json.load(f)
+                    else:
+                        profiles_data = {}
+                    
+                    profiles_data[current_user['id']] = profile_dict
+                    
+                    with open(profiles_file, 'w') as f:
+                        json.dump(profiles_data, f, indent=2, default=str)
+                    logger.info(f"Profile stored in file for user {current_user['id']}")
+                except Exception as file_error:
+                    logger.error(f"File storage also failed: {file_error}")
+        else:
+            # Use file-based storage as fallback
+            import json
+            profiles_file = ROOT_DIR / 'user_profiles.json'
+            try:
+                if profiles_file.exists():
+                    with open(profiles_file, 'r') as f:
+                        profiles_data = json.load(f)
+                else:
+                    profiles_data = {}
+                
+                profiles_data[current_user['id']] = profile_dict
+                
+                with open(profiles_file, 'w') as f:
+                    json.dump(profiles_data, f, indent=2, default=str)
+                logger.info(f"Profile stored in file for user {current_user['id']}")
+            except Exception as e:
+                logger.error(f"File storage failed: {e}")
         
         # Also store credit score history
-        if 'credit_scores_memory' not in globals():
-            global credit_scores_memory
-            credit_scores_memory = {}
-        
         credit_entry = {
             'id': str(uuid.uuid4()),
             'user_id': current_user['id'],
@@ -886,9 +944,48 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
             }
         }
         
-        if current_user['id'] not in credit_scores_memory:
-            credit_scores_memory[current_user['id']] = []
-        credit_scores_memory[current_user['id']].append(credit_entry)
+        # Store credit score in persistent storage
+        if DATABASE_AVAILABLE:
+            try:
+                await db.credit_scores.insert_one(credit_entry)
+            except Exception:
+                # Fallback to file storage
+                import json
+                scores_file = ROOT_DIR / 'credit_scores.json'
+                try:
+                    if scores_file.exists():
+                        with open(scores_file, 'r') as f:
+                            scores_data = json.load(f)
+                    else:
+                        scores_data = {}
+                    
+                    if current_user['id'] not in scores_data:
+                        scores_data[current_user['id']] = []
+                    scores_data[current_user['id']].append(credit_entry)
+                    
+                    with open(scores_file, 'w') as f:
+                        json.dump(scores_data, f, indent=2, default=str)
+                except Exception as e:
+                    logger.error(f"Credit score file storage failed: {e}")
+        else:
+            # File-based storage for credit scores
+            import json
+            scores_file = ROOT_DIR / 'credit_scores.json'
+            try:
+                if scores_file.exists():
+                    with open(scores_file, 'r') as f:
+                        scores_data = json.load(f)
+                else:
+                    scores_data = {}
+                
+                if current_user['id'] not in scores_data:
+                    scores_data[current_user['id']] = []
+                scores_data[current_user['id']].append(credit_entry)
+                
+                with open(scores_file, 'w') as f:
+                    json.dump(scores_data, f, indent=2, default=str)
+            except Exception as e:
+                logger.error(f"Credit score file storage failed: {e}")
         
         return {
             "message": "Profile created successfully with AI-generated credit score",
@@ -902,12 +999,34 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
 async def get_user_profiles(current_user: dict = Depends(get_current_user)):
     """Get all profiles for current user"""
     try:
-        # Get from memory for demo
-        if 'user_profiles_memory' not in globals():
-            global user_profiles_memory
-            user_profiles_memory = {}
+        profiles = []
         
-        profiles = [user_profiles_memory.get(current_user['id'])] if current_user['id'] in user_profiles_memory else []
+        # Try database first
+        if DATABASE_AVAILABLE:
+            try:
+                db_profiles = await db.user_profiles.find({"user_id": current_user['id']}, {"_id": 0}).to_list(length=None)
+                if db_profiles:
+                    profiles = db_profiles
+                    logger.info(f"Loaded {len(profiles)} profiles from database for user {current_user['id']}")
+            except Exception as e:
+                logger.warning(f"Database read failed: {e}")
+        
+        # If no profiles from database, try file storage
+        if not profiles:
+            import json
+            profiles_file = ROOT_DIR / 'user_profiles.json'
+            try:
+                if profiles_file.exists():
+                    with open(profiles_file, 'r') as f:
+                        profiles_data = json.load(f)
+                    
+                    if current_user['id'] in profiles_data:
+                        profiles = [profiles_data[current_user['id']]]
+                        logger.info(f"Loaded profile from file for user {current_user['id']}")
+            except Exception as e:
+                logger.warning(f"File read failed: {e}")
+        
+        # Filter out None values
         profiles = [p for p in profiles if p is not None]
         
         return profiles
@@ -919,34 +1038,55 @@ async def get_user_profiles(current_user: dict = Depends(get_current_user)):
 async def get_credit_score(user_id: str, current_user: dict = Depends(get_current_user)):
     """Get credit score history for user"""
     try:
-        # Check if we have stored credit scores
-        if 'credit_scores_memory' not in globals():
-            global credit_scores_memory
-            credit_scores_memory = {}
+        scores = []
         
-        if current_user['id'] in credit_scores_memory:
-            return credit_scores_memory[current_user['id']]
+        # Try database first
+        if DATABASE_AVAILABLE:
+            try:
+                db_scores = await db.credit_scores.find({"user_id": current_user['id']}, {"_id": 0}).to_list(length=None)
+                if db_scores:
+                    scores = db_scores
+                    logger.info(f"Loaded {len(scores)} credit scores from database for user {current_user['id']}")
+            except Exception as e:
+                logger.warning(f"Database read failed: {e}")
         
-        # Fallback to mock data if no stored scores
-        mock_scores = [
-            {
-                "id": f"score-{i}",
-                "user_id": user_id,
-                "score": 650 + (i * 10),
-                "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][i],
-                "factors": {
-                    "payment_history": "Good" if 650 + (i * 10) > 680 else "Fair",
-                    "credit_utilization": "Low" if 650 + (i * 10) > 700 else "Medium",
-                    "credit_age": "Moderate",
-                    "account_mix": "Good",
-                    "new_credit": "Low"
-                },
-                "timestamp": (datetime.now(timezone.utc) - timedelta(days=150 - (i * 30))).isoformat()
-            }
-            for i in range(6)
-        ]
+        # If no scores from database, try file storage
+        if not scores:
+            import json
+            scores_file = ROOT_DIR / 'credit_scores.json'
+            try:
+                if scores_file.exists():
+                    with open(scores_file, 'r') as f:
+                        scores_data = json.load(f)
+                    
+                    if current_user['id'] in scores_data:
+                        scores = scores_data[current_user['id']]
+                        logger.info(f"Loaded credit scores from file for user {current_user['id']}")
+            except Exception as e:
+                logger.warning(f"File read failed: {e}")
         
-        return mock_scores
+        # If still no scores, return mock data
+        if not scores:
+            mock_scores = [
+                {
+                    "id": f"score-{i}",
+                    "user_id": user_id,
+                    "score": 650 + (i * 10),
+                    "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][i],
+                    "factors": {
+                        "payment_history": "Good" if 650 + (i * 10) > 680 else "Fair",
+                        "credit_utilization": "Low" if 650 + (i * 10) > 700 else "Medium",
+                        "credit_age": "Moderate",
+                        "account_mix": "Good",
+                        "new_credit": "Low"
+                    },
+                    "timestamp": (datetime.now(timezone.utc) - timedelta(days=150 - (i * 30))).isoformat()
+                }
+                for i in range(6)
+            ]
+            scores = mock_scores
+        
+        return scores
     except Exception as e:
         logger.error(f"Error getting credit score: {e}")
         raise HTTPException(status_code=500, detail="Failed to get credit score")
@@ -1182,6 +1322,156 @@ async def get_market_intelligence(current_user: dict = Depends(get_current_user)
             'last_updated': datetime.now(timezone.utc).isoformat()
         }
 
+# ==================== ADMIN ENDPOINTS ====================
+
+@api_router.post("/admin/set-credit-score")
+async def set_user_credit_score(
+    request_data: dict,
+    admin_user: dict = Depends(get_admin_user)  # Changed to require admin
+):
+    """Manually set a user's credit score (ADMIN ONLY)"""
+    try:
+        user_id = request_data.get('user_id', admin_user['id'])  # Default to current user
+        new_score = request_data.get('credit_score')
+        
+        if not new_score or not (300 <= new_score <= 850):
+            raise HTTPException(status_code=400, detail="Credit score must be between 300 and 850")
+        
+        # Update user profile
+        updated = False
+        
+        if DATABASE_AVAILABLE:
+            try:
+                result = await db.user_profiles.update_one(
+                    {"user_id": user_id}, 
+                    {"$set": {"credit_score": new_score, "updated_at": datetime.now(timezone.utc).isoformat()}}
+                )
+                if result.modified_count > 0:
+                    updated = True
+                    logger.info(f"Updated credit score in database for user {user_id} to {new_score}")
+            except Exception as e:
+                logger.warning(f"Database update failed: {e}")
+        
+        if not updated:
+            # Update file storage
+            import json
+            profiles_file = ROOT_DIR / 'user_profiles.json'
+            try:
+                if profiles_file.exists():
+                    with open(profiles_file, 'r') as f:
+                        profiles_data = json.load(f)
+                    
+                    if user_id in profiles_data:
+                        profiles_data[user_id]['credit_score'] = new_score
+                        profiles_data[user_id]['updated_at'] = datetime.now(timezone.utc).isoformat()
+                        
+                        with open(profiles_file, 'w') as f:
+                            json.dump(profiles_data, f, indent=2, default=str)
+                        
+                        updated = True
+                        logger.info(f"Updated credit score in file for user {user_id} to {new_score}")
+            except Exception as e:
+                logger.error(f"File update failed: {e}")
+        
+        if not updated:
+            raise HTTPException(status_code=404, detail="User profile not found")
+        
+        # Add entry to credit score history
+        credit_entry = {
+            'id': str(uuid.uuid4()),
+            'user_id': user_id,
+            'score': new_score,
+            'date': datetime.now(timezone.utc).isoformat(),
+            'reason': 'manual_update',
+            'factors': {
+                'update_type': 'admin_override',
+                'previous_score': 'unknown',
+                'updated_by': admin_user['email']
+            }
+        }
+        
+        # Store credit score history
+        if DATABASE_AVAILABLE:
+            try:
+                await db.credit_scores.insert_one(credit_entry)
+            except Exception:
+                pass
+        else:
+            import json
+            scores_file = ROOT_DIR / 'credit_scores.json'
+            try:
+                if scores_file.exists():
+                    with open(scores_file, 'r') as f:
+                        scores_data = json.load(f)
+                else:
+                    scores_data = {}
+                
+                if user_id not in scores_data:
+                    scores_data[user_id] = []
+                scores_data[user_id].append(credit_entry)
+                
+                with open(scores_file, 'w') as f:
+                    json.dump(scores_data, f, indent=2, default=str)
+            except Exception as e:
+                logger.error(f"Credit score history update failed: {e}")
+        
+        return {
+            "message": f"Credit score updated to {new_score} for user {user_id}",
+            "user_id": user_id,
+            "new_score": new_score,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+    except Exception as e:
+        logger.error(f"Error updating credit score: {e}")
+        raise HTTPException(status_code=500, detail="Failed to update credit score")
+
+@api_router.get("/admin/user-profiles")
+async def get_all_user_profiles(admin_user: dict = Depends(get_admin_user)):
+    """Get all user profiles for admin purposes (ADMIN ONLY)"""
+    try:
+        profiles = []
+        
+        if DATABASE_AVAILABLE:
+            try:
+                db_profiles = await db.user_profiles.find({}, {"_id": 0}).to_list(length=None)
+                profiles = db_profiles
+            except Exception as e:
+                logger.warning(f"Database read failed: {e}")
+        
+        if not profiles:
+            import json
+            profiles_file = ROOT_DIR / 'user_profiles.json'
+            try:
+                if profiles_file.exists():
+                    with open(profiles_file, 'r') as f:
+                        profiles_data = json.load(f)
+                    profiles = list(profiles_data.values())
+            except Exception as e:
+                logger.warning(f"File read failed: {e}")
+        
+        # Return summary info only
+        summary_profiles = []
+        for profile in profiles:
+            summary_profiles.append({
+                'user_id': profile.get('user_id'),
+                'name': profile.get('name'),
+                'email': profile.get('email'),
+                'credit_score': profile.get('credit_score'),
+                'monthly_income': profile.get('monthly_income'),
+                'created_at': profile.get('created_at'),
+                'updated_at': profile.get('updated_at')
+            })
+        
+        return {
+            "profiles": summary_profiles,
+            "total_count": len(summary_profiles)
+        }
+        
+    except Exception as e:
+        logger.error(f"Error getting user profiles: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get user profiles")
+
 # ==================== MAIN ROUTES ====================
 
 @api_router.get("/")
@@ -1198,19 +1488,6 @@ async def root():
 
 # Include all the business logic routes here (EMI, eligibility, etc.)
 # [Previous business logic routes would go here - truncated for brevity]
-
-# ==================== APP CONFIGURATION ====================
-
-app.include_router(api_router)
-
-# CORS configuration
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # Logging configuration
 logging.basicConfig(
@@ -1399,159 +1676,6 @@ async def test_route():
     """Test route to verify router is working"""
     return {"message": "Router is working!", "timestamp": datetime.now(timezone.utc).isoformat()}
 
-# User Profile Management
-@api_router.post("/user/profile", response_model=dict)
-async def create_user_profile(profile_data: UserProfileCreate, current_user: dict = Depends(get_current_user)):
-    """Create user profile"""
-    try:
-        # Create profile with user_id
-        profile_dict = profile_data.model_dump()
-        profile_dict['user_id'] = current_user['id']
-        profile_dict['email'] = current_user['email']
-        profile_dict['id'] = f"profile-{current_user['id']}-{int(time.time())}"
-        profile_dict['created_at'] = datetime.now(timezone.utc).isoformat()
-        profile_dict['updated_at'] = datetime.now(timezone.utc).isoformat()
-        
-        if DATABASE_AVAILABLE:
-            # Store in database
-            await db.user_profiles.insert_one(profile_dict)
-        else:
-            # Store in memory (for demo)
-            if 'user_profiles' not in globals():
-                global user_profiles
-                user_profiles = {}
-            user_profiles[current_user['id']] = profile_dict
-        
-        return {
-            "message": "Profile created successfully",
-            "data": profile_dict
-        }
-    except Exception as e:
-        logger.error(f"Error creating profile: {e}")
-        raise HTTPException(status_code=500, detail="Failed to create profile")
-
-@api_router.get("/user/profiles", response_model=list)
-async def get_user_profiles(current_user: dict = Depends(get_current_user)):
-    """Get all profiles for current user"""
-    try:
-        if DATABASE_AVAILABLE:
-            # Get from database
-            profiles = await db.user_profiles.find({"user_id": current_user['id']}).to_list(length=None)
-            # Convert ObjectId to string for JSON serialization
-            for profile in profiles:
-                if '_id' in profile:
-                    profile['_id'] = str(profile['_id'])
-        else:
-            # Get from memory (for demo)
-            if 'user_profiles' not in globals():
-                global user_profiles
-                user_profiles = {}
-            profiles = [user_profiles.get(current_user['id'])] if current_user['id'] in user_profiles else []
-            profiles = [p for p in profiles if p is not None]
-        
-        return profiles
-    except Exception as e:
-        logger.error(f"Error getting profiles: {e}")
-        raise HTTPException(status_code=500, detail="Failed to get profiles")
-
-@api_router.get("/user/profile/{profile_id}", response_model=dict)
-async def get_user_profile(profile_id: str, current_user: dict = Depends(get_current_user)):
-    """Get specific user profile"""
-    try:
-        if DATABASE_AVAILABLE:
-            # Get from database
-            profile = await db.user_profiles.find_one({"id": profile_id, "user_id": current_user['id']})
-            if profile and '_id' in profile:
-                profile['_id'] = str(profile['_id'])
-        else:
-            # Get from memory (for demo)
-            if 'user_profiles' not in globals():
-                global user_profiles
-                user_profiles = {}
-            profile = user_profiles.get(current_user['id'])
-            if profile and profile.get('id') != profile_id:
-                profile = None
-        
-        if not profile:
-            raise HTTPException(status_code=404, detail="Profile not found")
-        
-        return profile
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error getting profile: {e}")
-        raise HTTPException(status_code=500, detail="Failed to get profile")
-
-@api_router.put("/user/profile/{profile_id}", response_model=dict)
-async def update_user_profile(profile_id: str, profile_data: UserProfileCreate, current_user: dict = Depends(get_current_user)):
-    """Update user profile"""
-    try:
-        profile_dict = profile_data.model_dump()
-        profile_dict['updated_at'] = datetime.now(timezone.utc).isoformat()
-        
-        if DATABASE_AVAILABLE:
-            # Update in database
-            result = await db.user_profiles.update_one(
-                {"id": profile_id, "user_id": current_user['id']},
-                {"$set": profile_dict}
-            )
-            if result.matched_count == 0:
-                raise HTTPException(status_code=404, detail="Profile not found")
-            
-            # Get updated profile
-            profile = await db.user_profiles.find_one({"id": profile_id, "user_id": current_user['id']})
-            if profile and '_id' in profile:
-                profile['_id'] = str(profile['_id'])
-        else:
-            # Update in memory (for demo)
-            if 'user_profiles' not in globals():
-                global user_profiles
-                user_profiles = {}
-            if current_user['id'] not in user_profiles:
-                raise HTTPException(status_code=404, detail="Profile not found")
-            
-            user_profiles[current_user['id']].update(profile_dict)
-            profile = user_profiles[current_user['id']]
-        
-        return {
-            "message": "Profile updated successfully",
-            "data": profile
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error updating profile: {e}")
-        raise HTTPException(status_code=500, detail="Failed to update profile")
-
-# Credit Score endpoints
-@api_router.get("/credit/score/{user_id}", response_model=list)
-async def get_credit_score(user_id: str, current_user: dict = Depends(get_current_user)):
-    """Get credit score history for user"""
-    try:
-        # For demo, return mock credit score data
-        mock_scores = [
-            {
-                "id": f"score-{i}",
-                "user_id": user_id,
-                "score": 650 + (i * 10),
-                "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][i],
-                "factors": {
-                    "payment_history": "Good" if 650 + (i * 10) > 680 else "Fair",
-                    "credit_utilization": "Low" if 650 + (i * 10) > 700 else "Medium",
-                    "credit_age": "Moderate",
-                    "account_mix": "Good",
-                    "new_credit": "Low"
-                },
-                "timestamp": (datetime.now(timezone.utc) - timedelta(days=150 - (i * 30))).isoformat()
-            }
-            for i in range(6)
-        ]
-        
-        return mock_scores
-    except Exception as e:
-        logger.error(f"Error getting credit score: {e}")
-        raise HTTPException(status_code=500, detail="Failed to get credit score")
-
 # EMI Calculator
 @api_router.post("/emi/calculate", response_model=EMICalculation)
 async def calculate_emi_route(request: EMIRequest, current_user: dict = Depends(get_current_user)):
@@ -1642,60 +1766,6 @@ async def simulate_whatif(request: WhatIfRequest, current_user: dict = Depends(g
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Error in simulation: {str(e)}")
 
-# Credit Score Tracking
-@api_router.get("/credit/score/{user_id}", response_model=List[CreditScoreEntry])
-async def get_credit_scores(user_id: str, current_user: dict = Depends(get_current_user)):
-    """Get credit score history"""
-    # Users can only access their own credit scores
-    if user_id != current_user["id"]:
-        raise HTTPException(status_code=403, detail="Access denied")
-    
-    if DATABASE_AVAILABLE:
-        try:
-            scores = await db.credit_scores.find({"user_id": user_id}, {"_id": 0}).to_list(100)
-            for score in scores:
-                if isinstance(score.get('timestamp'), str):
-                    score['timestamp'] = datetime.fromisoformat(score['timestamp'])
-            
-            if scores:
-                return scores
-        except Exception:
-            pass
-    
-    if user_id not in credit_scores:
-        # Generate mock credit score data
-        base_score = 650
-        months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
-        mock_scores = []
-        
-        for i, month in enumerate(months):
-            score_entry = CreditScoreEntry(
-                user_id=user_id,
-                score=base_score + (i * 5),
-                month=month,
-                factors={
-                    "payment_history": "Good" if i > 2 else "Fair",
-                    "credit_utilization": "Low",
-                    "credit_age": "Moderate"
-                }
-            )
-            mock_scores.append(score_entry)
-        
-        if DATABASE_AVAILABLE:
-            try:
-                docs = []
-                for score in mock_scores:
-                    doc = score.model_dump()
-                    doc['timestamp'] = doc['timestamp'].isoformat()
-                    docs.append(doc)
-                await db.credit_scores.insert_many(docs)
-            except Exception:
-                pass
-        
-        credit_scores[user_id] = mock_scores
-    
-    return credit_scores[user_id]
-
 # Health check endpoint
 @api_router.get("/health")
 async def health_check():
@@ -1706,3 +1776,16 @@ async def health_check():
         "database": "connected" if DATABASE_AVAILABLE else "fallback",
         "ai_models": "loaded" if AI_MODELS_AVAILABLE else "basic_mode"
     }
+
+# ==================== APP CONFIGURATION ====================
+
+app.include_router(api_router)
+
+# CORS configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)

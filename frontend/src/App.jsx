@@ -20,6 +20,7 @@ import EligibilityChecker from "./pages/EligibilityChecker";
 import WhatIfSimulator from "./pages/WhatIfSimulator";
 import CreditTracker from "./pages/CreditTracker";
 import LoanComparison from "./pages/LoanComparison";
+import AdminPanel from "./pages/AdminPanel";
 
 // Components
 import Navbar from "./components/Navbar";
@@ -35,20 +36,17 @@ function App() {
             {/* Public routes */}
             <Route path="/auth" element={<AuthPage />} />
 
-            {/* Protected routes */}
+            {/* Public Landing Page */}
             <Route
               path="/"
               element={
-                <ProtectedRoute>
-                  <Navbar />
-                  <main className="flex-1">
-                    <LandingPage />
-                  </main>
-                  <Footer />
-                </ProtectedRoute>
+                <div className="min-h-screen bg-background">
+                  <LandingPage />
+                </div>
               }
             />
 
+            {/* Protected routes with Navbar and Footer */}
             <Route
               path="/dashboard"
               element={
@@ -140,8 +138,21 @@ function App() {
               }
             />
 
-            {/* Catch all route - redirect to dashboard if authenticated, auth if not */}
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <AdminPanel />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Catch all route - redirect to landing page */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
 
           <Toaster

@@ -1,40 +1,49 @@
-import React from 'react'
-import { Link } from 'react-router-dom'
-import { Brain, Heart, Shield, Users, BookOpen, TrendingUp } from 'lucide-react'
+import React from "react";
+import { Link } from "react-router-dom";
+import {
+  Brain,
+  Heart,
+  Shield,
+  Users,
+  BookOpen,
+  TrendingUp,
+} from "lucide-react";
 
 const navigation = {
   product: [
-    { name: 'EMI Calculator', href: '/emi-calculator' },
-    { name: 'Eligibility Checker', href: '/eligibility-checker' },
-    { name: 'What-If Simulator', href: '/what-if-simulator' },
-    { name: 'Credit Tracker', href: '/credit-tracker' },
+    { name: "EMI Calculator", href: "/emi-calculator" },
+    { name: "Eligibility Checker", href: "/eligibility-checker" },
+    { name: "What-If Simulator", href: "/what-if-simulator" },
+    { name: "Credit Tracker", href: "/credit-tracker" },
   ],
   company: [
-    { name: 'About Us', href: '#' },
-    { name: 'Our Mission', href: '#' },
-    { name: 'Privacy Policy', href: '#' },
-    { name: 'Terms of Service', href: '#' },
+    { name: "About Us", href: "#" },
+    { name: "Our Mission", href: "#" },
+    { name: "Privacy Policy", href: "#" },
+    { name: "Terms of Service", href: "#" },
   ],
   resources: [
-    { name: 'Financial Education', href: '#' },
-    { name: 'Credit Guide', href: '#' },
-    { name: 'Loan Tips', href: '#' },
-    { name: 'Help Center', href: '#' },
+    { name: "Financial Education", href: "#" },
+    { name: "Credit Guide", href: "#" },
+    { name: "Loan Tips", href: "#" },
+    { name: "Help Center", href: "#" },
   ],
-}
+};
 
 const sdgFeatures = [
   {
     icon: TrendingUp,
-    title: 'SDG-8: Economic Growth',
-    description: 'Promoting decent work and economic growth through financial inclusion'
+    title: "SDG-8: Economic Growth",
+    description:
+      "Promoting decent work and economic growth through financial inclusion",
   },
   {
     icon: Users,
-    title: 'SDG-10: Reduced Inequalities',
-    description: 'Making credit accessible and transparent for underserved communities'
-  }
-]
+    title: "SDG-10: Reduced Inequalities",
+    description:
+      "Making credit accessible and transparent for underserved communities",
+  },
+];
 
 export default function Footer() {
   return (
@@ -46,16 +55,20 @@ export default function Footer() {
             Aligned with UN Sustainable Development Goals
           </h2>
           <p className="text-stone-600 max-w-2xl mx-auto">
-            CreditCoach AI is committed to promoting financial inclusion and reducing inequalities 
-            through transparent, explainable credit guidance.
+            CredWise AI is committed to promoting financial inclusion and
+            reducing inequalities through transparent, explainable credit
+            guidance.
           </p>
         </div>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16">
           {sdgFeatures.map((feature) => {
-            const Icon = feature.icon
+            const Icon = feature.icon;
             return (
-              <div key={feature.title} className="flex items-start space-x-4 p-6 bg-white rounded-2xl border border-stone-200">
+              <div
+                key={feature.title}
+                className="flex items-start space-x-4 p-6 bg-white rounded-2xl border border-stone-200"
+              >
                 <div className="flex-shrink-0">
                   <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
                     <Icon className="h-6 w-6 text-primary" />
@@ -65,12 +78,10 @@ export default function Footer() {
                   <h3 className="text-lg font-heading font-semibold text-stone-900 mb-2">
                     {feature.title}
                   </h3>
-                  <p className="text-stone-600">
-                    {feature.description}
-                  </p>
+                  <p className="text-stone-600">{feature.description}</p>
                 </div>
               </div>
-            )
+            );
           })}
         </div>
       </div>
@@ -83,26 +94,34 @@ export default function Footer() {
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
                 <Brain className="h-5 w-5 text-white" />
               </div>
-              <span className="text-xl font-heading font-bold text-stone-900">CreditCoach AI</span>
+              <span className="text-xl font-heading font-bold text-stone-900">
+                CredWise AI
+              </span>
             </Link>
             <p className="text-sm leading-6 text-stone-600">
-              Empowering financial decisions through explainable AI and transparent credit guidance. 
-              Making credit accessible for everyone, especially first-time and underserved borrowers.
+              Empowering financial decisions through explainable AI and
+              transparent credit guidance. Making credit accessible for
+              everyone, especially first-time and underserved borrowers.
             </p>
             <div className="flex items-center space-x-2 text-sm text-stone-600">
               <Shield className="h-4 w-4" />
               <span>Simulated data for educational purposes</span>
             </div>
           </div>
-          
+
           <div className="mt-16 grid grid-cols-2 gap-8 xl:col-span-2 xl:mt-0">
             <div className="md:grid md:grid-cols-2 md:gap-8">
               <div>
-                <h3 className="text-sm font-semibold leading-6 text-stone-900">Product</h3>
+                <h3 className="text-sm font-semibold leading-6 text-stone-900">
+                  Product
+                </h3>
                 <ul role="list" className="mt-6 space-y-4">
                   {navigation.product.map((item) => (
                     <li key={item.name}>
-                      <Link to={item.href} className="text-sm leading-6 text-stone-600 hover:text-stone-900">
+                      <Link
+                        to={item.href}
+                        className="text-sm leading-6 text-stone-600 hover:text-stone-900"
+                      >
                         {item.name}
                       </Link>
                     </li>
@@ -110,11 +129,16 @@ export default function Footer() {
                 </ul>
               </div>
               <div className="mt-10 md:mt-0">
-                <h3 className="text-sm font-semibold leading-6 text-stone-900">Company</h3>
+                <h3 className="text-sm font-semibold leading-6 text-stone-900">
+                  Company
+                </h3>
                 <ul role="list" className="mt-6 space-y-4">
                   {navigation.company.map((item) => (
                     <li key={item.name}>
-                      <a href={item.href} className="text-sm leading-6 text-stone-600 hover:text-stone-900">
+                      <a
+                        href={item.href}
+                        className="text-sm leading-6 text-stone-600 hover:text-stone-900"
+                      >
                         {item.name}
                       </a>
                     </li>
@@ -124,11 +148,16 @@ export default function Footer() {
             </div>
             <div className="md:grid md:grid-cols-1 md:gap-8">
               <div>
-                <h3 className="text-sm font-semibold leading-6 text-stone-900">Resources</h3>
+                <h3 className="text-sm font-semibold leading-6 text-stone-900">
+                  Resources
+                </h3>
                 <ul role="list" className="mt-6 space-y-4">
                   {navigation.resources.map((item) => (
                     <li key={item.name}>
-                      <a href={item.href} className="text-sm leading-6 text-stone-600 hover:text-stone-900">
+                      <a
+                        href={item.href}
+                        className="text-sm leading-6 text-stone-600 hover:text-stone-900"
+                      >
                         {item.name}
                       </a>
                     </li>
@@ -138,11 +167,12 @@ export default function Footer() {
             </div>
           </div>
         </div>
-        
+
         <div className="mt-16 border-t border-stone-200 pt-8 sm:mt-20 lg:mt-24">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-5 text-stone-500">
-              &copy; 2026 CreditCoach AI. Built for educational and demonstration purposes.
+              &copy; 2026 CredWise AI. Built for educational and demonstration
+              purposes.
             </p>
             <div className="mt-4 sm:mt-0 flex items-center space-x-2 text-xs text-stone-500">
               <Heart className="h-3 w-3 text-red-500" />
@@ -152,5 +182,5 @@ export default function Footer() {
         </div>
       </div>
     </footer>
-  )
+  );
 }

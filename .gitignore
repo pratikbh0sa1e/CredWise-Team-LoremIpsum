@@ -18,6 +18,19 @@ node_modules/
 
 # Testing
 /coverage
+test_*.py
+test_*.js
+test_*.html
+*_test.py
+*_test.js
+test_results/
+test_reports/
+tests/
+__tests__/
+*.test.js
+*.test.ts
+*.spec.js
+*.spec.ts
 
 # Next.js
 /.next/
@@ -31,7 +44,6 @@ dist/
 dist
 
 # Environment files (comprehensive coverage)
-
 *token.json*
 *credentials.json*
 
@@ -51,6 +63,7 @@ __pycache__/
 *pyc*
 venv/
 .venv/
+*.pkl
 
 # Development tools
 chainlit.md
@@ -80,3 +93,35 @@ agenthub/agents/youtube/db
 android-sdk/ frontend/node_modules/.cache/default-development/2.pack
 frontend/node_modules/.cache/default-development/2.pack
 frontend/node_modules/.cache/default-development/3.pack
+
+# Temporary and development files
+setup_*.py
+seed_*.py
+generate_*.py
+verify_*.py
+*_demo_*.py
+demo_*.py
+temp_*.py
+temp_*.js
+temp_*.md
+debug_*.py
+debug_*.js
+
+# Documentation (development)
+*_COMPLETE.md
+*_SUMMARY.md
+*_FIXES.md
+*_IMPLEMENTATION.md
+*_TROUBLESHOOTING.md
+*_TEST_*.md
+*_ANALYSIS.md
+*_REALITY_CHECK.md
+
+# Design and temporary files
+design_guidelines.json
+*.tmp
+*.temp
+
+# Persistent storage files (backend)
+backend/user_profiles.json
+backend/credit_scores.json

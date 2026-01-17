@@ -100,11 +100,15 @@ export default function ProfileSetup() {
     }
 
     // Logical validations
-    if (formData.monthly_expenses > formData.monthly_income) {
+    const monthlyIncome = parseFloat(formData.monthly_income) || 0;
+    const monthlyExpenses = parseFloat(formData.monthly_expenses) || 0;
+    const existingEmis = parseFloat(formData.existing_emis) || 0;
+
+    if (monthlyExpenses > monthlyIncome) {
       newErrors.monthly_expenses = "Expenses cannot exceed income";
     }
 
-    if (formData.existing_emis > formData.monthly_income * 0.6) {
+    if (existingEmis > monthlyIncome * 0.6) {
       newErrors.existing_emis = "EMIs seem too high compared to income";
     }
 

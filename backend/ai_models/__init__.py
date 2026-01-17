@@ -1,1 +1,1 @@
-# AI Models Package for CreditCoach AI Platform
+# AI Models Package for CredWise AI Platform

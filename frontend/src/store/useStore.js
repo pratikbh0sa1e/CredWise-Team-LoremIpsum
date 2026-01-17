@@ -97,7 +97,7 @@ const useStore = create(
       },
     }),
     {
-      name: "creditcoach-storage",
+      name: "credwise-storage",
       partialize: (state) => ({
         user: state.user,
         isAuthenticated: state.isAuthenticated,
