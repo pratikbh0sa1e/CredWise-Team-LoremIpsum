@@ -28,6 +28,7 @@ import {
   safeCalculation,
 } from "../lib/utils";
 import useStore from "../store/useStore";
+import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
 
 const loanTypes = [
@@ -37,7 +38,60 @@ const loanTypes = [
 ];
 
 export default function EligibilityChecker() {
-  const { userProfile } = useStore();
+  const { user } = useAuth();
+  const { userProfile, setUserProfile } = useStore();
+
+  // Load user profile when user changes
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProfile = async () => {
+      if (!user) return;
+
+      console.log(
+        "EligibilityChecker: User changed, loading fresh profile data for user:",
+        user.email,
+      );
+      setUserProfile(null);
+
+      try {
+        const profileResponse = await apiEndpoints.getAllProfiles();
+        if (
+          profileResponse.data &&
+          profileResponse.data.length > 0 &&
+          isMounted
+        ) {
+          const profile = profileResponse.data[0];
+          setUserProfile(profile);
+          console.log(
+            "EligibilityChecker: Loaded profile from backend:",
+            profile.name,
+          );
+
+          // Update form data with fresh profile data
+          setFormData((prev) => ({
+            ...prev,
+            monthly_income: profile.monthly_income || 75000,
+            monthly_expenses: profile.monthly_expenses || 35000,
+            existing_emis: profile.existing_emis || 5000,
+          }));
+        } else if (isMounted) {
+          console.log(
+            "EligibilityChecker: No profile found for user:",
+            user.email,
+          );
+        }
+      } catch (error) {
+        console.error("EligibilityChecker: Error loading profile:", error);
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id]);
   const [formData, setFormData] = useState({
     loan_type: "personal",
     loan_amount: 500000,

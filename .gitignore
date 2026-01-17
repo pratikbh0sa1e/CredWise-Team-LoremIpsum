@@ -125,3 +125,5 @@ design_guidelines.json
 # Persistent storage files (backend)
 backend/user_profiles.json
 backend/credit_scores.json
+backend/.env
+frontend/.env

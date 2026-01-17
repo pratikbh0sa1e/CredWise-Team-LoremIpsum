@@ -27,6 +27,7 @@ import {
   safeCalculation,
 } from "../lib/utils";
 import useStore from "../store/useStore";
+import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
 import {
   LineChart,
@@ -42,7 +43,52 @@ import {
 } from "recharts";
 
 export default function WhatIfSimulator() {
-  const { userProfile } = useStore();
+  const { user } = useAuth();
+  const { userProfile, setUserProfile } = useStore();
+
+  // Load user profile when user changes
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProfile = async () => {
+      if (!user) return;
+
+      console.log(
+        "WhatIfSimulator: User changed, loading fresh profile data for user:",
+        user.email,
+      );
+      setUserProfile(null);
+
+      try {
+        const profileResponse = await apiEndpoints.getAllProfiles();
+        if (
+          profileResponse.data &&
+          profileResponse.data.length > 0 &&
+          isMounted
+        ) {
+          const profile = profileResponse.data[0];
+          setUserProfile(profile);
+          console.log(
+            "WhatIfSimulator: Loaded profile from backend:",
+            profile.name,
+          );
+        } else if (isMounted) {
+          console.log(
+            "WhatIfSimulator: No profile found for user:",
+            user.email,
+          );
+        }
+      } catch (error) {
+        console.error("WhatIfSimulator: Error loading profile:", error);
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id]);
 
   // Base scenario (current situation)
   const baseScenario = useMemo(

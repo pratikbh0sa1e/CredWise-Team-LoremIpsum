@@ -94,6 +94,7 @@ export default function Dashboard() {
     setCreditScore,
     setLoading,
     getFinancialHealth,
+    reset: resetStore,
   } = useStore();
 
   // Redirect admin users to admin panel
@@ -110,80 +111,126 @@ export default function Dashboard() {
     skipOnboarding,
     dismissReminder,
     restartOnboarding,
+    checkOnboardingStatus, // Add this to force refresh
   } = useOnboarding();
+
+  // Clear dashboard data when user changes
+  useEffect(() => {
+    if (user) {
+      console.log(
+        "Dashboard: User changed, clearing profile data for user:",
+        user.email,
+      );
+      // Clear any existing profile data when user changes
+      setUserProfile(null);
+      setCreditScore(null);
+
+      // Force refresh of onboarding status for new user
+      checkOnboardingStatus();
+    }
+  }, [user?.id]); // Only trigger when user ID changes, remove functions from deps
 
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
   const [aiRecommendations, setAiRecommendations] = useState(null);
   const [aiCreditAnalysis, setAiCreditAnalysis] = useState(null);
 
-  const loadDashboardData = useCallback(async () => {
-    if (!hasProfile) return; // Don't load data if no profile exists
+  // Load dashboard data when user changes
+  useEffect(() => {
+    let isMounted = true;
 
-    try {
-      setLoading(true);
+    const loadData = async () => {
+      if (!user || onboardingLoading) return;
 
-      // Use existing profile from store
-      let profile = userProfile;
+      try {
+        setLoading(true);
 
-      // Get credit score data
-      if (profile) {
-        try {
-          const creditResponse = await apiEndpoints.getCreditScore(profile.id);
-          if (creditResponse.data && creditResponse.data.length > 0) {
-            const latestScore =
-              creditResponse.data[creditResponse.data.length - 1];
-            setCreditScore(latestScore.score);
+        // Always fetch fresh profile data from backend for current user
+        console.log(
+          "Dashboard: Fetching fresh profile data for user:",
+          user.email,
+        );
+        const profileResponse = await apiEndpoints.getAllProfiles();
+
+        let profile = null;
+        if (
+          profileResponse.data &&
+          profileResponse.data.length > 0 &&
+          isMounted
+        ) {
+          profile = profileResponse.data[0];
+          setUserProfile(profile);
+          console.log("Dashboard: Loaded profile from backend:", profile.name);
+        } else if (isMounted) {
+          console.log(
+            "Dashboard: No profile found in backend for user:",
+            user.email,
+          );
+          setUserProfile(null);
+        }
+
+        // Get credit score data
+        if (profile && isMounted) {
+          try {
+            const creditResponse = await apiEndpoints.getCreditScore(
+              profile.id,
+            );
+            if (creditResponse.data && creditResponse.data.length > 0) {
+              const latestScore =
+                creditResponse.data[creditResponse.data.length - 1];
+              setCreditScore(latestScore.score);
+            } else if (profile.credit_score) {
+              setCreditScore(profile.credit_score);
+            }
+          } catch (error) {
+            console.error("Error loading credit score:", error);
+            if (profile.credit_score) {
+              setCreditScore(profile.credit_score);
+            } else {
+              setCreditScore(650);
+            }
           }
-        } catch (error) {
-          console.error("Error loading credit score:", error);
-          setCreditScore(650); // Default score
-        }
 
-        // Get AI-powered personalized recommendations
-        try {
-          const aiRecommendations =
-            await apiEndpoints.aiPersonalizedRecommendations({
+          // Get AI recommendations
+          try {
+            const aiRecommendations =
+              await apiEndpoints.aiPersonalizedRecommendations({
+                user_profile: profile,
+                credit_analysis: { credit_score: profile.credit_score || 650 },
+              });
+            if (isMounted) {
+              setAiRecommendations(aiRecommendations.data);
+            }
+          } catch (error) {
+            console.error("Error loading AI recommendations:", error);
+          }
+
+          // Get AI credit analysis
+          try {
+            const creditAnalysis = await apiEndpoints.aiCreditAnalysis({
               user_profile: profile,
-              credit_analysis: { credit_score: creditScore || 650 },
             });
-
-          // Store AI recommendations in state for display
-          setAiRecommendations(aiRecommendations.data);
-        } catch (error) {
-          console.error("Error loading AI recommendations:", error);
-          // Fallback to default recommendations
+            if (isMounted) {
+              setAiCreditAnalysis(creditAnalysis.data);
+            }
+          } catch (error) {
+            console.error("Error loading AI credit analysis:", error);
+          }
         }
-
-        // Get AI credit analysis
-        try {
-          const creditAnalysis = await apiEndpoints.aiCreditAnalysis({
-            user_profile: profile,
-          });
-
-          setAiCreditAnalysis(creditAnalysis.data);
-        } catch (error) {
-          console.error("Error loading AI credit analysis:", error);
+      } catch (error) {
+        console.error("Error loading dashboard data:", error);
+      } finally {
+        if (isMounted) {
+          setLoading(false);
         }
       }
-    } catch (error) {
-      console.error("Error loading dashboard data:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    userProfile,
-    hasProfile,
-    creditScore,
-    setUserProfile,
-    setCreditScore,
-    setLoading,
-  ]);
+    };
 
-  useEffect(() => {
-    if (hasProfile) {
-      loadDashboardData();
-    }
-  }, [loadDashboardData, hasProfile]);
+    loadData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id, onboardingLoading]); // Only depend on user ID and onboarding loading
 
   // Handle onboarding completion
   const handleOnboardingComplete = (profileData) => {
@@ -225,12 +272,12 @@ export default function Dashboard() {
     );
   }
 
-  // Show empty dashboard if no profile
-  if (!hasProfile) {
+  // Show empty dashboard if no profile data is loaded (after loading is complete)
+  if (!onboardingLoading && !userProfile) {
     return (
       <EmptyDashboard
         onStartOnboarding={handleStartOnboarding}
-        userName={userProfile?.name || "there"}
+        userName={user?.full_name || "there"}
       />
     );
   }
@@ -239,31 +286,42 @@ export default function Dashboard() {
   const financialHealth = getFinancialHealth();
   const currentCreditScore = creditScore || 0; // Show 0 if no credit score
 
+  // Debug logging
+  console.log("Dashboard render:", {
+    user: user?.email,
+    hasProfile,
+    userProfile: userProfile ? "exists" : "null",
+    creditScore,
+    currentCreditScore,
+  });
+
   // Create dashboard stats based on whether user has completed onboarding
   const dashboardStats = [
     {
       title: "Credit Score",
-      value: hasProfile && userProfile ? currentCreditScore : 0,
+      value: userProfile && !onboardingLoading ? currentCreditScore : 0,
       label:
-        hasProfile && userProfile
+        userProfile && !onboardingLoading
           ? getCreditScoreLabel(currentCreditScore)
           : "Complete profile to see score",
       icon: CreditCard,
       color:
-        hasProfile && userProfile
+        userProfile && !onboardingLoading
           ? getCreditScoreColor(currentCreditScore)
           : "text-gray-400",
       change:
-        hasProfile && userProfile ? "+15 this month" : "No data available",
+        userProfile && !onboardingLoading
+          ? "+15 this month"
+          : "No data available",
     },
     {
       title: "Monthly Income",
       value:
-        hasProfile && userProfile
+        userProfile && !onboardingLoading
           ? formatCurrency(userProfile.monthly_income)
           : formatCurrency(0),
       label:
-        hasProfile && userProfile
+        userProfile && !onboardingLoading
           ? userProfile.employment_type === "salaried"
             ? "Salaried Employee"
             : userProfile.employment_type
@@ -273,13 +331,17 @@ export default function Dashboard() {
               : "Employee"
           : "Complete profile to see income",
       icon: DollarSign,
-      color: hasProfile && userProfile ? "text-green-600" : "text-gray-400",
-      change: hasProfile && userProfile ? "Stable income" : "No data available",
+      color:
+        userProfile && !onboardingLoading ? "text-green-600" : "text-gray-400",
+      change:
+        userProfile && !onboardingLoading
+          ? "Stable income"
+          : "No data available",
     },
     {
       title: "Available EMI",
       value:
-        hasProfile && userProfile
+        userProfile && !onboardingLoading
           ? formatCurrency(
               safeCalculation(() =>
                 Math.max(
@@ -291,30 +353,36 @@ export default function Dashboard() {
             )
           : formatCurrency(0),
       label:
-        hasProfile && userProfile
+        userProfile && !onboardingLoading
           ? "Max recommended EMI capacity"
           : "Complete profile to calculate",
       icon: Target,
-      color: hasProfile && userProfile ? "text-blue-600" : "text-gray-400",
+      color:
+        userProfile && !onboardingLoading ? "text-blue-600" : "text-gray-400",
       change:
-        hasProfile && userProfile ? "40% of income rule" : "No data available",
+        userProfile && !onboardingLoading
+          ? "40% of income rule"
+          : "No data available",
     },
     {
       title: "Financial Health",
       value:
-        hasProfile && userProfile && financialHealth
+        userProfile && !onboardingLoading && financialHealth
           ? `${Math.round(financialHealth.overall)}%`
           : "0%",
       label:
-        hasProfile && userProfile
+        userProfile && !onboardingLoading
           ? "Overall score"
           : "Complete profile for analysis",
       icon: Shield,
       color:
-        hasProfile && userProfile && financialHealth
+        userProfile && !onboardingLoading && financialHealth
           ? "text-purple-600"
           : "text-gray-400",
-      change: hasProfile && userProfile ? "Good standing" : "No data available",
+      change:
+        userProfile && !onboardingLoading
+          ? "Good standing"
+          : "No data available",
     },
   ];
 
@@ -371,7 +439,7 @@ export default function Dashboard() {
         </div>
 
         {/* Financial Health Overview */}
-        {hasProfile && userProfile && financialHealth ? (
+        {userProfile && !onboardingLoading && financialHealth ? (
           <Card className="mb-8">
             <CardHeader>
               <CardTitle className="flex items-center space-x-2">
@@ -535,13 +603,13 @@ export default function Dashboard() {
               <span>AI-Powered Personalized Recommendations</span>
             </CardTitle>
             <CardDescription>
-              {hasProfile && userProfile
+              {userProfile
                 ? "Intelligent suggestions powered by machine learning to improve your credit health"
                 : "Complete your profile to get AI-powered personalized recommendations"}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {hasProfile && userProfile ? (
+            {userProfile ? (
               <div className="space-y-4">
                 {aiRecommendations && aiRecommendations.top_recommendations ? (
                   // Display AI-generated recommendations
