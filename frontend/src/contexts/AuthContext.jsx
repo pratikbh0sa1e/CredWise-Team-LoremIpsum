@@ -1,0 +1,196 @@
+import React, { createContext, useContext, useState, useEffect } from "react";
+import { api } from "../lib/api";
+import toast from "react-hot-toast";
+
+const AuthContext = createContext();
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+};
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState(localStorage.getItem("credwise_token"));
+  const [refreshToken, setRefreshToken] = useState(
+    localStorage.getItem("credwise_refresh_token"),
+  );
+
+  // Set up API interceptor for authentication
+  useEffect(() => {
+    if (token) {
+      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+    } else {
+      delete api.defaults.headers.common["Authorization"];
+    }
+  }, [token]);
+
+  // Set up response interceptor for token refresh
+  useEffect(() => {
+    const responseInterceptor = api.interceptors.response.use(
+      (response) => response,
+      async (error) => {
+        const originalRequest = error.config;
+
+        if (
+          error.response?.status === 401 &&
+          !originalRequest._retry &&
+          refreshToken
+        ) {
+          originalRequest._retry = true;
+
+          try {
+            const response = await api.post("/auth/refresh", {
+              refresh_token: refreshToken,
+            });
+
+            const { access_token, user: userData } = response.data;
+            setToken(access_token);
+            setUser(userData);
+            localStorage.setItem("credwise_token", access_token);
+
+            // Retry the original request with new token
+            originalRequest.headers["Authorization"] = `Bearer ${access_token}`;
+            return api(originalRequest);
+          } catch (refreshError) {
+            console.error("Token refresh failed:", refreshError);
+            logout();
+            return Promise.reject(refreshError);
+          }
+        }
+
+        return Promise.reject(error);
+      },
+    );
+
+    return () => {
+      api.interceptors.response.eject(responseInterceptor);
+    };
+  }, [refreshToken]);
+
+  // Check if user is authenticated on app load
+  useEffect(() => {
+    const checkAuth = async () => {
+      if (token) {
+        try {
+          const response = await api.get("/auth/me");
+          setUser(response.data);
+        } catch (error) {
+          console.error("Auth check failed:", error);
+          // Don't logout immediately, let the interceptor handle token refresh
+          if (error.response?.status !== 401) {
+            logout();
+          }
+        }
+      }
+      setLoading(false);
+    };
+
+    checkAuth();
+  }, [token]);
+
+  const login = async (email, password, rememberMe = false) => {
+    try {
+      const response = await api.post("/auth/login", {
+        email,
+        password,
+        remember_me: rememberMe,
+      });
+      const { access_token, refresh_token, user: userData } = response.data;
+
+      setToken(access_token);
+      setRefreshToken(refresh_token);
+      setUser(userData);
+      localStorage.setItem("credwise_token", access_token);
+      localStorage.setItem("credwise_refresh_token", refresh_token);
+
+      toast.success(`Welcome back, ${userData.full_name}!`);
+      return { success: true };
+    } catch (error) {
+      const message = error.response?.data?.detail || "Login failed";
+      toast.error(message);
+      return { success: false, error: message };
+    }
+  };
+
+  const signup = async (email, password, fullName) => {
+    try {
+      const response = await api.post("/auth/signup", {
+        email,
+        password,
+        full_name: fullName,
+        confirm_password: password,
+      });
+      const { access_token, refresh_token, user: userData } = response.data;
+
+      setToken(access_token);
+      setRefreshToken(refresh_token);
+      setUser(userData);
+      localStorage.setItem("credwise_token", access_token);
+      localStorage.setItem("credwise_refresh_token", refresh_token);
+
+      toast.success(`Welcome to CredWise, ${userData.full_name}!`);
+      return { success: true };
+    } catch (error) {
+      const message = error.response?.data?.detail || "Signup failed";
+      toast.error(message);
+      return { success: false, error: message };
+    }
+  };
+
+  const logout = async () => {
+    try {
+      if (refreshToken) {
+        await api.post("/auth/logout", { refresh_token: refreshToken });
+      }
+    } catch (error) {
+      console.error("Logout error:", error);
+    } finally {
+      setToken(null);
+      setRefreshToken(null);
+      setUser(null);
+      localStorage.removeItem("credwise_token");
+      localStorage.removeItem("credwise_refresh_token");
+      delete api.defaults.headers.common["Authorization"];
+      toast.success("Logged out successfully");
+    }
+  };
+
+  const refreshAccessToken = async () => {
+    if (!refreshToken) {
+      throw new Error("No refresh token available");
+    }
+
+    try {
+      const response = await api.post("/auth/refresh", {
+        refresh_token: refreshToken,
+      });
+      const { access_token, user: userData } = response.data;
+
+      setToken(access_token);
+      setUser(userData);
+      localStorage.setItem("credwise_token", access_token);
+
+      return access_token;
+    } catch (error) {
+      logout();
+      throw error;
+    }
+  };
+
+  const value = {
+    user,
+    login,
+    signup,
+    logout,
+    refreshAccessToken,
+    loading,
+    isAuthenticated: !!user,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};

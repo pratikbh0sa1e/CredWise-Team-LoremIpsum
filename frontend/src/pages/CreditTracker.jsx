@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { TrendingUp, TrendingDown, BarChart3, AlertCircle, CheckCircle, Target, Calendar, Award } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { formatNumber, getCreditScoreColor, getCreditScoreLabel } from '@/lib/utils'
-import useStore from '@/store/useStore'
-import { apiEndpoints } from '@/lib/api'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
+import { formatNumber, getCreditScoreColor, getCreditScoreLabel } from '../lib/utils'
+import useStore from '../store/useStore'
+import { apiEndpoints } from '../lib/api'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from 'recharts'
 
 const creditFactors = [

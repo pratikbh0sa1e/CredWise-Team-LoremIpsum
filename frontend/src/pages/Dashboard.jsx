@@ -1,191 +1,363 @@
-import React, { useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
-import { 
-  TrendingUp, 
-  Calculator, 
-  CheckCircle, 
-  BarChart3, 
-  GitCompare, 
-  User, 
+import React, { useEffect, useCallback, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  TrendingUp,
+  Calculator,
+  CheckCircle,
+  BarChart3,
+  GitCompare,
+  User,
   AlertCircle,
   ArrowRight,
   CreditCard,
   DollarSign,
   Target,
-  Shield
-} from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Progress } from '@/components/ui/progress'
-import { formatCurrency, getCreditScoreColor, getCreditScoreLabel } from '@/lib/utils'
-import useStore from '@/store/useStore'
-import { apiEndpoints } from '@/lib/api'
+  Shield,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card";
+import { Progress } from "../components/ui/progress";
+import {
+  formatCurrency,
+  getCreditScoreColor,
+  getCreditScoreLabel,
+  safeToFixed,
+  safeDivision,
+  safeCalculation,
+} from "../lib/utils";
+import useStore from "../store/useStore";
+import { apiEndpoints } from "../lib/api";
+import { useOnboarding } from "../hooks/useOnboarding";
+import OnboardingWizard from "../components/onboarding/OnboardingWizard";
+import SimpleOnboarding from "../components/onboarding/SimpleOnboarding";
+import EmptyDashboard from "../components/dashboard/EmptyDashboard";
+import ProfileReminder from "../components/onboarding/ProfileReminder";
 
 const quickActions = [
   {
-    title: 'EMI Calculator',
-    description: 'Calculate loan EMIs with interactive sliders',
+    title: "EMI Calculator",
+    description: "Calculate loan EMIs with interactive sliders",
     icon: Calculator,
-    href: '/emi-calculator',
-    color: 'bg-blue-50 text-blue-600 border-blue-200'
+    href: "/emi-calculator",
+    color: "bg-blue-50 text-blue-600 border-blue-200",
   },
   {
-    title: 'Check Eligibility',
-    description: 'Get instant loan eligibility assessment',
+    title: "Check Eligibility",
+    description: "Get instant loan eligibility assessment",
     icon: CheckCircle,
-    href: '/eligibility-checker',
-    color: 'bg-green-50 text-green-600 border-green-200'
+    href: "/eligibility-checker",
+    color: "bg-green-50 text-green-600 border-green-200",
   },
   {
-    title: 'What-If Simulator',
-    description: 'Explore different financial scenarios',
+    title: "What-If Simulator",
+    description: "Explore different financial scenarios",
     icon: TrendingUp,
-    href: '/what-if-simulator',
-    color: 'bg-purple-50 text-purple-600 border-purple-200'
+    href: "/what-if-simulator",
+    color: "bg-purple-50 text-purple-600 border-purple-200",
   },
   {
-    title: 'Credit Tracker',
-    description: 'Monitor your credit score trends',
+    title: "Credit Tracker",
+    description: "Monitor your credit score trends",
     icon: BarChart3,
-    href: '/credit-tracker',
-    color: 'bg-orange-50 text-orange-600 border-orange-200'
+    href: "/credit-tracker",
+    color: "bg-orange-50 text-orange-600 border-orange-200",
   },
   {
-    title: 'Compare Loans',
-    description: 'Compare different loan options',
+    title: "Compare Loans",
+    description: "Compare different loan options",
     icon: GitCompare,
-    href: '/loan-comparison',
-    color: 'bg-teal-50 text-teal-600 border-teal-200'
+    href: "/loan-comparison",
+    color: "bg-teal-50 text-teal-600 border-teal-200",
   },
   {
-    title: 'Profile Setup',
-    description: 'Update your financial information',
+    title: "Profile Setup",
+    description: "Update your financial information",
     icon: User,
-    href: '/profile-setup',
-    color: 'bg-stone-50 text-stone-600 border-stone-200'
-  }
-]
+    href: "/profile-setup",
+    color: "bg-stone-50 text-stone-600 border-stone-200",
+  },
+];
 
 export default function Dashboard() {
-  const { userProfile, creditScore, setUserProfile, setCreditScore, setLoading, getFinancialHealth } = useStore()
-  
+  const {
+    userProfile,
+    creditScore,
+    setUserProfile,
+    setCreditScore,
+    setLoading,
+    getFinancialHealth,
+  } = useStore();
+
+  const {
+    isRequired: onboardingRequired,
+    isLoading: onboardingLoading,
+    hasProfile,
+    showReminder,
+    completeOnboarding,
+    skipOnboarding,
+    dismissReminder,
+    restartOnboarding,
+  } = useOnboarding();
+
+  const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
+  const [aiRecommendations, setAiRecommendations] = useState(null);
+  const [aiCreditAnalysis, setAiCreditAnalysis] = useState(null);
+
   const loadDashboardData = useCallback(async () => {
+    if (!hasProfile) return; // Don't load data if no profile exists
+
     try {
-      setLoading(true)
-      
-      // Try to get existing profile or create a demo one
-      let profile = userProfile
+      setLoading(true);
+
+      // Try to get existing profile
+      let profile = userProfile;
       if (!profile) {
         try {
-          const profilesResponse = await apiEndpoints.getAllProfiles()
+          const profilesResponse = await apiEndpoints.getAllProfiles();
           if (profilesResponse.data.length > 0) {
-            profile = profilesResponse.data[0]
-            setUserProfile(profile)
-          } else {
-            // Create demo profile
-            const demoProfile = {
-              name: 'Demo User',
-              email: 'demo@creditcoach.ai',
-              age: 28,
-              monthly_income: 75000,
-              monthly_expenses: 35000,
-              existing_emis: 5000,
-              employment_type: 'salaried'
-            }
-            const createResponse = await apiEndpoints.createProfile(demoProfile)
-            profile = createResponse.data
-            setUserProfile(profile)
+            profile = profilesResponse.data[0];
+            setUserProfile(profile);
           }
         } catch (error) {
-          console.error('Error loading profile:', error)
+          console.error("Error loading profile:", error);
         }
       }
 
       // Get credit score data
       if (profile) {
         try {
-          const creditResponse = await apiEndpoints.getCreditScore(profile.id)
+          const creditResponse = await apiEndpoints.getCreditScore(profile.id);
           if (creditResponse.data && creditResponse.data.length > 0) {
-            const latestScore = creditResponse.data[creditResponse.data.length - 1]
-            setCreditScore(latestScore.score)
+            const latestScore =
+              creditResponse.data[creditResponse.data.length - 1];
+            setCreditScore(latestScore.score);
           }
         } catch (error) {
-          console.error('Error loading credit score:', error)
-          setCreditScore(650) // Default score
+          console.error("Error loading credit score:", error);
+          setCreditScore(650); // Default score
+        }
+
+        // Get AI-powered personalized recommendations
+        try {
+          const aiRecommendations =
+            await apiEndpoints.aiPersonalizedRecommendations({
+              user_profile: profile,
+              credit_analysis: { credit_score: creditScore || 650 },
+            });
+
+          // Store AI recommendations in state for display
+          setAiRecommendations(aiRecommendations.data);
+        } catch (error) {
+          console.error("Error loading AI recommendations:", error);
+          // Fallback to default recommendations
+        }
+
+        // Get AI credit analysis
+        try {
+          const creditAnalysis = await apiEndpoints.aiCreditAnalysis({
+            user_profile: profile,
+          });
+
+          setAiCreditAnalysis(creditAnalysis.data);
+        } catch (error) {
+          console.error("Error loading AI credit analysis:", error);
         }
       }
-      
     } catch (error) {
-      console.error('Error loading dashboard data:', error)
+      console.error("Error loading dashboard data:", error);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [userProfile, setUserProfile, setCreditScore, setLoading])
+  }, [
+    userProfile,
+    hasProfile,
+    creditScore,
+    setUserProfile,
+    setCreditScore,
+    setLoading,
+  ]);
 
   useEffect(() => {
-    loadDashboardData()
-  }, [loadDashboardData])
+    if (hasProfile) {
+      loadDashboardData();
+    }
+  }, [loadDashboardData, hasProfile]);
 
-  const financialHealth = getFinancialHealth()
-  const currentCreditScore = creditScore || 650
+  // Handle onboarding completion
+  const handleOnboardingComplete = (profileData) => {
+    setUserProfile(profileData);
+    completeOnboarding(profileData);
+    setShowOnboardingWizard(false);
+  };
 
+  // Handle onboarding skip
+  const handleOnboardingSkip = () => {
+    skipOnboarding();
+    setShowOnboardingWizard(false);
+  };
+
+  // Handle starting onboarding
+  const handleStartOnboarding = () => {
+    setShowOnboardingWizard(true);
+  };
+
+  // Show onboarding wizard if required or manually triggered
+  if (onboardingRequired || showOnboardingWizard) {
+    return (
+      <SimpleOnboarding
+        onComplete={handleOnboardingComplete}
+        onSkip={handleOnboardingSkip}
+      />
+    );
+  }
+
+  // Show loading state
+  if (onboardingLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
+          <p className="text-stone-600">Loading your dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show empty dashboard if no profile
+  if (!hasProfile) {
+    return (
+      <EmptyDashboard
+        onStartOnboarding={handleStartOnboarding}
+        userName={userProfile?.name || "there"}
+      />
+    );
+  }
+
+  // Regular dashboard with data
+  const financialHealth = getFinancialHealth();
+  const currentCreditScore = creditScore || 0; // Show 0 if no credit score
+
+  // Create dashboard stats based on whether user has completed onboarding
   const dashboardStats = [
     {
-      title: 'Credit Score',
-      value: currentCreditScore,
-      label: getCreditScoreLabel(currentCreditScore),
+      title: "Credit Score",
+      value: hasProfile && userProfile ? currentCreditScore : 0,
+      label:
+        hasProfile && userProfile
+          ? getCreditScoreLabel(currentCreditScore)
+          : "Complete profile to see score",
       icon: CreditCard,
-      color: getCreditScoreColor(currentCreditScore),
-      change: '+15 this month'
+      color:
+        hasProfile && userProfile
+          ? getCreditScoreColor(currentCreditScore)
+          : "text-gray-400",
+      change:
+        hasProfile && userProfile ? "+15 this month" : "No data available",
     },
     {
-      title: 'Monthly Income',
-      value: formatCurrency(userProfile?.monthly_income || 75000),
-      label: 'Salaried Employee',
+      title: "Monthly Income",
+      value:
+        hasProfile && userProfile
+          ? formatCurrency(userProfile.monthly_income)
+          : formatCurrency(0),
+      label:
+        hasProfile && userProfile
+          ? userProfile.employment_type === "salaried"
+            ? "Salaried Employee"
+            : userProfile.employment_type
+              ? userProfile.employment_type
+                  .replace("_", " ")
+                  .replace(/\b\w/g, (l) => l.toUpperCase())
+              : "Employee"
+          : "Complete profile to see income",
       icon: DollarSign,
-      color: 'text-green-600',
-      change: 'Stable income'
+      color: hasProfile && userProfile ? "text-green-600" : "text-gray-400",
+      change: hasProfile && userProfile ? "Stable income" : "No data available",
     },
     {
-      title: 'Available EMI',
-      value: formatCurrency((userProfile?.monthly_income || 75000) * 0.4 - (userProfile?.existing_emis || 5000)),
-      label: 'Max recommended EMI capacity',
+      title: "Available EMI",
+      value:
+        hasProfile && userProfile
+          ? formatCurrency(
+              safeCalculation(() =>
+                Math.max(
+                  0,
+                  (userProfile.monthly_income || 0) * 0.4 -
+                    (userProfile.existing_emis || 0),
+                ),
+              ),
+            )
+          : formatCurrency(0),
+      label:
+        hasProfile && userProfile
+          ? "Max recommended EMI capacity"
+          : "Complete profile to calculate",
       icon: Target,
-      color: 'text-blue-600',
-      change: '40% of income rule'
+      color: hasProfile && userProfile ? "text-blue-600" : "text-gray-400",
+      change:
+        hasProfile && userProfile ? "40% of income rule" : "No data available",
     },
     {
-      title: 'Financial Health',
-      value: `${Math.round(financialHealth?.overall || 75)}%`,
-      label: 'Overall score',
+      title: "Financial Health",
+      value:
+        hasProfile && userProfile && financialHealth
+          ? `${Math.round(financialHealth.overall)}%`
+          : "0%",
+      label:
+        hasProfile && userProfile
+          ? "Overall score"
+          : "Complete profile for analysis",
       icon: Shield,
-      color: 'text-purple-600',
-      change: 'Good standing'
-    }
-  ]
+      color:
+        hasProfile && userProfile && financialHealth
+          ? "text-purple-600"
+          : "text-gray-400",
+      change: hasProfile && userProfile ? "Good standing" : "No data available",
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-background py-8">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
+        {/* Profile Reminder Banner */}
+        {showReminder && (
+          <ProfileReminder
+            onComplete={handleStartOnboarding}
+            onDismiss={dismissReminder}
+            variant="banner"
+          />
+        )}
+
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-heading font-bold text-stone-900">
-            Welcome back, {userProfile?.name || 'Demo User'}! 👋
+            Welcome back, {userProfile?.name || "Demo User"}! 👋
           </h1>
           <p className="mt-2 text-stone-600">
-            Here's your financial overview and quick actions to improve your credit health.
+            Here's your financial overview and quick actions to improve your
+            credit health.
           </p>
         </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
           {dashboardStats.map((stat) => {
-            const Icon = stat.icon
+            const Icon = stat.icon;
             return (
               <Card key={stat.title} className="stat-card">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-stone-600">{stat.title}</p>
-                    <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
+                    <p className="text-sm font-medium text-stone-600">
+                      {stat.title}
+                    </p>
+                    <p className={`text-2xl font-bold ${stat.color}`}>
+                      {stat.value}
+                    </p>
                     <p className="text-xs text-stone-500 mt-1">{stat.label}</p>
                   </div>
                   <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-stone-50">
@@ -197,12 +369,12 @@ export default function Dashboard() {
                   {stat.change}
                 </div>
               </Card>
-            )
+            );
           })}
         </div>
 
         {/* Financial Health Overview */}
-        {financialHealth && (
+        {hasProfile && userProfile && financialHealth ? (
           <Card className="mb-8">
             <CardHeader>
               <CardTitle className="flex items-center space-x-2">
@@ -218,31 +390,104 @@ export default function Dashboard() {
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span>Income Stability</span>
-                    <span className="font-medium">{Math.round(financialHealth.incomeStability)}%</span>
+                    <span className="font-medium">
+                      {Math.round(financialHealth.incomeStability)}%
+                    </span>
                   </div>
-                  <Progress value={financialHealth.incomeStability} className="h-2" />
+                  <Progress
+                    value={financialHealth.incomeStability}
+                    className="h-2"
+                  />
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span>Debt Burden</span>
-                    <span className="font-medium">{Math.round(financialHealth.debtBurden)}%</span>
+                    <span className="font-medium">
+                      {Math.round(financialHealth.debtBurden)}%
+                    </span>
                   </div>
-                  <Progress value={financialHealth.debtBurden} className="h-2" />
+                  <Progress
+                    value={financialHealth.debtBurden}
+                    className="h-2"
+                  />
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span>Spending Discipline</span>
-                    <span className="font-medium">{Math.round(financialHealth.spendingDiscipline)}%</span>
+                    <span className="font-medium">
+                      {Math.round(financialHealth.spendingDiscipline)}%
+                    </span>
                   </div>
-                  <Progress value={financialHealth.spendingDiscipline} className="h-2" />
+                  <Progress
+                    value={financialHealth.spendingDiscipline}
+                    className="h-2"
+                  />
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span>Credit Behavior</span>
-                    <span className="font-medium">{Math.round(financialHealth.creditBehavior)}%</span>
+                    <span className="font-medium">
+                      {Math.round(financialHealth.creditBehavior)}%
+                    </span>
                   </div>
-                  <Progress value={financialHealth.creditBehavior} className="h-2" />
+                  <Progress
+                    value={financialHealth.creditBehavior}
+                    className="h-2"
+                  />
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="mb-8">
+            <CardHeader>
+              <CardTitle className="flex items-center space-x-2">
+                <Shield className="h-5 w-5 text-gray-400" />
+                <span>Financial Health Radar</span>
+              </CardTitle>
+              <CardDescription>
+                Complete your profile to see your financial wellness analysis
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">Income Stability</span>
+                    <span className="font-medium text-gray-400">0%</span>
+                  </div>
+                  <Progress value={0} className="h-2" />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">Debt Burden</span>
+                    <span className="font-medium text-gray-400">0%</span>
+                  </div>
+                  <Progress value={0} className="h-2" />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">Spending Discipline</span>
+                    <span className="font-medium text-gray-400">0%</span>
+                  </div>
+                  <Progress value={0} className="h-2" />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">Credit Behavior</span>
+                    <span className="font-medium text-gray-400">0%</span>
+                  </div>
+                  <Progress value={0} className="h-2" />
+                </div>
+              </div>
+              <div className="mt-6 text-center">
+                <button
+                  onClick={handleStartOnboarding}
+                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-teal-600 hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500"
+                >
+                  Complete Profile for Analysis
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </button>
               </div>
             </CardContent>
           </Card>
@@ -250,15 +495,21 @@ export default function Dashboard() {
 
         {/* Quick Actions */}
         <div className="mb-8">
-          <h2 className="text-2xl font-heading font-semibold text-stone-900 mb-6">Quick Actions</h2>
+          <h2 className="text-2xl font-heading font-semibold text-stone-900 mb-6">
+            Quick Actions
+          </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {quickActions.map((action) => {
-              const Icon = action.icon
+              const Icon = action.icon;
               return (
                 <Link key={action.title} to={action.href}>
-                  <Card className={`feature-card hover:shadow-lg transition-all duration-300 border ${action.color.split(' ')[2]}`}>
+                  <Card
+                    className={`feature-card hover:shadow-lg transition-all duration-300 border ${action.color.split(" ")[2]}`}
+                  >
                     <CardHeader className="pb-4">
-                      <div className={`inline-flex h-12 w-12 items-center justify-center rounded-lg ${action.color}`}>
+                      <div
+                        className={`inline-flex h-12 w-12 items-center justify-center rounded-lg ${action.color}`}
+                      >
                         <Icon className="h-6 w-6" />
                       </div>
                       <CardTitle className="text-lg">{action.title}</CardTitle>
@@ -274,7 +525,7 @@ export default function Dashboard() {
                     </CardContent>
                   </Card>
                 </Link>
-              )
+              );
             })}
           </div>
         </div>
@@ -284,41 +535,235 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle className="flex items-center space-x-2">
               <AlertCircle className="h-5 w-5 text-secondary" />
-              <span>Personalized Recommendations</span>
+              <span>AI-Powered Personalized Recommendations</span>
             </CardTitle>
             <CardDescription>
-              AI-powered suggestions to improve your credit health
+              {hasProfile && userProfile
+                ? "Intelligent suggestions powered by machine learning to improve your credit health"
+                : "Complete your profile to get AI-powered personalized recommendations"}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-start space-x-3 p-4 bg-green-50 rounded-lg border border-green-200">
-                <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
-                <div>
-                  <h4 className="font-medium text-green-900">Great EMI Management</h4>
-                  <p className="text-sm text-green-700">Your current EMI-to-income ratio is healthy at 27%. Keep it below 40% for optimal financial health.</p>
-                </div>
+            {hasProfile && userProfile ? (
+              <div className="space-y-4">
+                {aiRecommendations && aiRecommendations.top_recommendations ? (
+                  // Display AI-generated recommendations
+                  aiRecommendations.top_recommendations.map((rec, index) => (
+                    <div
+                      key={index}
+                      className={`flex items-start space-x-3 p-4 rounded-lg border ${
+                        rec.priority >= 4
+                          ? "bg-red-50 border-red-200"
+                          : rec.priority >= 3
+                            ? "bg-yellow-50 border-yellow-200"
+                            : "bg-green-50 border-green-200"
+                      }`}
+                    >
+                      <div
+                        className={`h-5 w-5 mt-0.5 ${
+                          rec.priority >= 4
+                            ? "text-red-600"
+                            : rec.priority >= 3
+                              ? "text-yellow-600"
+                              : "text-green-600"
+                        }`}
+                      >
+                        {rec.priority >= 4 ? (
+                          <AlertCircle className="h-5 w-5" />
+                        ) : rec.priority >= 3 ? (
+                          <TrendingUp className="h-5 w-5" />
+                        ) : (
+                          <CheckCircle className="h-5 w-5" />
+                        )}
+                      </div>
+                      <div>
+                        <h4
+                          className={`font-medium ${
+                            rec.priority >= 4
+                              ? "text-red-900"
+                              : rec.priority >= 3
+                                ? "text-yellow-900"
+                                : "text-green-900"
+                          }`}
+                        >
+                          {rec.title}
+                        </h4>
+                        <p
+                          className={`text-sm ${
+                            rec.priority >= 4
+                              ? "text-red-700"
+                              : rec.priority >= 3
+                                ? "text-yellow-700"
+                                : "text-green-700"
+                          }`}
+                        >
+                          {rec.description}
+                        </p>
+                        {rec.action_items && rec.action_items.length > 0 && (
+                          <ul
+                            className={`text-xs mt-2 list-disc list-inside ${
+                              rec.priority >= 4
+                                ? "text-red-600"
+                                : rec.priority >= 3
+                                  ? "text-yellow-600"
+                                  : "text-green-600"
+                            }`}
+                          >
+                            {rec.action_items.slice(0, 2).map((item, i) => (
+                              <li key={i}>{item}</li>
+                            ))}
+                          </ul>
+                        )}
+                        <div className="mt-2 flex items-center space-x-4 text-xs">
+                          <span
+                            className={`px-2 py-1 rounded-full ${
+                              rec.priority >= 4
+                                ? "bg-red-100 text-red-800"
+                                : rec.priority >= 3
+                                  ? "bg-yellow-100 text-yellow-800"
+                                  : "bg-green-100 text-green-800"
+                            }`}
+                          >
+                            Priority: {rec.priority}/5
+                          </span>
+                          <span className="text-gray-600">
+                            Impact: {Math.round(rec.impact_score * 100)}%
+                          </span>
+                          <span className="text-gray-600">
+                            Timeframe: {rec.timeframe.replace("_", " ")}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  // Fallback recommendations while AI loads
+                  <div className="space-y-4">
+                    <div className="flex items-start space-x-3 p-4 bg-green-50 rounded-lg border border-green-200">
+                      <CheckCircle className="h-5 w-5 text-green-600 mt-0.5" />
+                      <div>
+                        <h4 className="font-medium text-green-900">
+                          {(() => {
+                            const emiRatio = safeDivision(
+                              userProfile.existing_emis || 0,
+                              userProfile.monthly_income || 1,
+                            );
+                            return emiRatio <= 0.3
+                              ? "Great EMI Management"
+                              : "EMI Management Needs Attention";
+                          })()}
+                        </h4>
+                        <p className="text-sm text-green-700">
+                          Your current EMI-to-income ratio is{" "}
+                          {(() => {
+                            const emiRatio = safeDivision(
+                              userProfile.existing_emis || 0,
+                              userProfile.monthly_income || 1,
+                            );
+                            const emiPercentage = safeCalculation(
+                              () => emiRatio * 100,
+                            );
+                            return safeToFixed(emiPercentage, 1);
+                          })()}
+                          %.
+                          {(() => {
+                            const emiRatio = safeDivision(
+                              userProfile.existing_emis || 0,
+                              userProfile.monthly_income || 1,
+                            );
+                            return emiRatio <= 0.3
+                              ? " Keep it below 40% for optimal financial health."
+                              : " Consider reducing EMIs to below 30% for better financial health.";
+                          })()}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start space-x-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                      <Calculator className="h-5 w-5 text-blue-600 mt-0.5" />
+                      <div>
+                        <h4 className="font-medium text-blue-900">
+                          AI Analysis Loading...
+                        </h4>
+                        <p className="text-sm text-blue-700">
+                          Our AI models are analyzing your financial profile to
+                          provide personalized recommendations.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* AI Credit Analysis Results */}
+                {aiCreditAnalysis && (
+                  <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                    <h4 className="font-medium text-blue-900 mb-2">
+                      AI Credit Analysis Results
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="text-blue-700">Risk Level:</span>
+                        <span
+                          className={`ml-2 px-2 py-1 rounded-full text-xs ${
+                            aiCreditAnalysis.risk_level === "Low"
+                              ? "bg-green-100 text-green-800"
+                              : aiCreditAnalysis.risk_level === "Medium"
+                                ? "bg-yellow-100 text-yellow-800"
+                                : "bg-red-100 text-red-800"
+                          }`}
+                        >
+                          {aiCreditAnalysis.risk_level}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-blue-700">
+                          Credit Score Prediction:
+                        </span>
+                        <span className="ml-2 font-semibold">
+                          {aiCreditAnalysis.predicted_score || "Calculating..."}
+                        </span>
+                      </div>
+                    </div>
+                    {aiCreditAnalysis.recommendations &&
+                      aiCreditAnalysis.recommendations.length > 0 && (
+                        <div className="mt-3">
+                          <span className="text-blue-700 text-sm font-medium">
+                            AI Recommendations:
+                          </span>
+                          <ul className="mt-1 text-xs text-blue-600 list-disc list-inside">
+                            {aiCreditAnalysis.recommendations
+                              .slice(0, 3)
+                              .map((rec, i) => (
+                                <li key={i}>{rec}</li>
+                              ))}
+                          </ul>
+                        </div>
+                      )}
+                  </div>
+                )}
               </div>
-              
-              <div className="flex items-start space-x-3 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
-                <TrendingUp className="h-5 w-5 text-yellow-600 mt-0.5" />
-                <div>
-                  <h4 className="font-medium text-yellow-900">Credit Score Improvement</h4>
-                  <p className="text-sm text-yellow-700">Your credit score of {currentCreditScore} is fair. Consider reducing credit utilization and maintaining consistent payments to reach 750+.</p>
-                </div>
+            ) : (
+              <div className="text-center py-8">
+                <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No Profile Data
+                </h3>
+                <p className="text-gray-600 mb-4">
+                  Complete your financial profile to get personalized AI-powered
+                  recommendations.
+                </p>
+                <button
+                  onClick={handleStartOnboarding}
+                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-teal-600 hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500"
+                >
+                  Complete Profile
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </button>
               </div>
-              
-              <div className="flex items-start space-x-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                <Calculator className="h-5 w-5 text-blue-600 mt-0.5" />
-                <div>
-                  <h4 className="font-medium text-blue-900">Loan Opportunity</h4>
-                  <p className="text-sm text-blue-700">Based on your profile, you're eligible for loans up to ₹7.1L. Use our What-If Simulator to explore different scenarios.</p>
-                </div>
-              </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>
     </div>
-  )
+  );
 }

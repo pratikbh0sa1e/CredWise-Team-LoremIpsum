@@ -1,73 +1,146 @@
-import React, { useState } from 'react'
-import { Eye, EyeOff, Mail, Lock, User, UserPlus } from 'lucide-react'
-import { Button } from '../ui/button'
-import { Input } from '../ui/input'
-import { Label } from '../ui/label'
-import { Card } from '../ui/card'
+import React, { useState } from "react";
+import {
+  Eye,
+  EyeOff,
+  Mail,
+  Lock,
+  User,
+  UserPlus,
+  CheckCircle,
+  AlertCircle,
+} from "lucide-react";
+import { Button } from "../ui/button";
+import { Card } from "../ui/card";
+import ValidatedInput from "../forms/ValidatedInput";
+import { ValidationUtils } from "../../lib/validation";
+import toast from "react-hot-toast";
 
 const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
   const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    password: '',
-    confirmPassword: ''
-  })
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [errors, setErrors] = useState({})
+    fullName: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
 
-  const handleChange = (e) => {
-    const { name, value } = e.target
-    setFormData(prev => ({
+  const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Validation rules
+  const validationRules = {
+    fullName: (value) => {
+      const validation = ValidationUtils.validateFullName(value);
+      return validation.isValid ? [] : validation.errors;
+    },
+    email: (value) => {
+      const validation = ValidationUtils.validateEmail(value);
+      return validation.isValid ? [] : validation.errors;
+    },
+    password: (value) => {
+      const validation = ValidationUtils.validatePassword(value);
+      return validation.isValid ? [] : validation.errors;
+    },
+    confirmPassword: (value, values) => {
+      if (!value) return ["Please confirm your password"];
+      if (value !== values.password) return ["Passwords do not match"];
+      return [];
+    },
+  };
+
+  const handleChange = (name, value) => {
+    setFormData((prev) => ({
       ...prev,
-      [name]: value
-    }))
-    // Clear error when user starts typing
+      [name]: value,
+    }));
+
+    // Clear errors when user starts typing
     if (errors[name]) {
-      setErrors(prev => ({
+      setErrors((prev) => ({
         ...prev,
-        [name]: ''
-      }))
+        [name]: [],
+      }));
     }
-  }
+
+    // Validate field if it has been touched
+    if (touched[name]) {
+      const fieldErrors = validationRules[name](value, {
+        ...formData,
+        [name]: value,
+      });
+      setErrors((prev) => ({
+        ...prev,
+        [name]: fieldErrors,
+      }));
+    }
+  };
+
+  const handleBlur = (name) => {
+    setTouched((prev) => ({
+      ...prev,
+      [name]: true,
+    }));
+
+    const fieldErrors = validationRules[name](formData[name], formData);
+    setErrors((prev) => ({
+      ...prev,
+      [name]: fieldErrors,
+    }));
+  };
 
   const validateForm = () => {
-    const newErrors = {}
-    
-    if (!formData.fullName.trim()) {
-      newErrors.fullName = 'Full name is required'
-    } else if (formData.fullName.trim().length < 2) {
-      newErrors.fullName = 'Full name must be at least 2 characters'
-    }
-    
-    if (!formData.email) {
-      newErrors.email = 'Email is required'
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Please enter a valid email'
-    }
-    
-    if (!formData.password) {
-      newErrors.password = 'Password is required'
-    } else if (formData.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters'
-    }
-    
-    if (!formData.confirmPassword) {
-      newErrors.confirmPassword = 'Please confirm your password'
-    } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match'
-    }
-    
-    setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
-  }
+    const newErrors = {};
+    let isValid = true;
+
+    Object.keys(validationRules).forEach((name) => {
+      const fieldErrors = validationRules[name](formData[name], formData);
+      if (fieldErrors.length > 0) {
+        newErrors[name] = fieldErrors;
+        isValid = false;
+      }
+    });
+
+    setErrors(newErrors);
+    setTouched(
+      Object.keys(validationRules).reduce((acc, key) => {
+        acc[key] = true;
+        return acc;
+      }, {}),
+    );
+
+    return isValid;
+  };
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (validateForm()) {
-      await onSignup(formData.email, formData.password, formData.fullName)
+    e.preventDefault();
+
+    if (!validateForm()) {
+      toast.error("Please fix the errors in the form");
+      return;
     }
-  }
+
+    setIsSubmitting(true);
+
+    try {
+      const result = await onSignup(
+        formData.email,
+        formData.password,
+        formData.fullName,
+      );
+
+      if (!result.success) {
+        toast.error(result.error || "Signup failed");
+      }
+    } catch (error) {
+      toast.error("An unexpected error occurred");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const isFormValid = Object.keys(validationRules).every(
+    (key) => formData[key] && (!errors[key] || errors[key].length === 0),
+  );
 
   return (
     <Card className="w-full max-w-md mx-auto p-8 bg-white shadow-xl border-0">
@@ -77,121 +150,91 @@ const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
             <UserPlus className="w-6 h-6 text-white" />
           </div>
         </div>
-        <h2 className="text-2xl font-bold text-stone-900 mb-2">Create Account</h2>
-        <p className="text-stone-600">Join CredWise and take control of your financial future</p>
+        <h2 className="text-2xl font-bold text-stone-900 mb-2">
+          Create Account
+        </h2>
+        <p className="text-stone-600">
+          Join CredWise and take control of your financial future
+        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="space-y-2">
-          <Label htmlFor="fullName" className="text-stone-700 font-medium">
-            Full Name
-          </Label>
-          <div className="relative">
-            <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-400 w-5 h-5" />
-            <Input
-              id="fullName"
-              name="fullName"
-              type="text"
-              value={formData.fullName}
-              onChange={handleChange}
-              className={`pl-10 ${errors.fullName ? 'border-red-500' : ''}`}
-              placeholder="Enter your full name"
-            />
-          </div>
-          {errors.fullName && (
-            <p className="text-red-500 text-sm">{errors.fullName}</p>
-          )}
-        </div>
+        <ValidatedInput
+          label="Full Name"
+          name="fullName"
+          type="text"
+          value={formData.fullName}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          errors={errors.fullName || []}
+          touched={touched.fullName}
+          required
+          placeholder="Enter your full name"
+          realTimeValidation={false}
+        />
 
-        <div className="space-y-2">
-          <Label htmlFor="email" className="text-stone-700 font-medium">
-            Email Address
-          </Label>
-          <div className="relative">
-            <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-400 w-5 h-5" />
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              value={formData.email}
-              onChange={handleChange}
-              className={`pl-10 ${errors.email ? 'border-red-500' : ''}`}
-              placeholder="Enter your email"
-            />
-          </div>
-          {errors.email && (
-            <p className="text-red-500 text-sm">{errors.email}</p>
-          )}
-        </div>
+        <ValidatedInput
+          label="Email Address"
+          name="email"
+          type="email"
+          value={formData.email}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          errors={errors.email || []}
+          touched={touched.email}
+          required
+          placeholder="Enter your email"
+          realTimeValidation={true}
+          validationType="email"
+        />
 
-        <div className="space-y-2">
-          <Label htmlFor="password" className="text-stone-700 font-medium">
-            Password
-          </Label>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-400 w-5 h-5" />
-            <Input
-              id="password"
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              value={formData.password}
-              onChange={handleChange}
-              className={`pl-10 pr-10 ${errors.password ? 'border-red-500' : ''}`}
-              placeholder="Create a password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-stone-400 hover:text-stone-600"
-            >
-              {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-            </button>
-          </div>
-          {errors.password && (
-            <p className="text-red-500 text-sm">{errors.password}</p>
-          )}
-        </div>
+        <ValidatedInput
+          label="Password"
+          name="password"
+          type="password"
+          value={formData.password}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          errors={errors.password || []}
+          touched={touched.password}
+          required
+          placeholder="Create a strong password"
+          realTimeValidation={true}
+          validationType="password"
+        />
 
-        <div className="space-y-2">
-          <Label htmlFor="confirmPassword" className="text-stone-700 font-medium">
-            Confirm Password
-          </Label>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-stone-400 w-5 h-5" />
-            <Input
-              id="confirmPassword"
-              name="confirmPassword"
-              type={showConfirmPassword ? 'text' : 'password'}
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              className={`pl-10 pr-10 ${errors.confirmPassword ? 'border-red-500' : ''}`}
-              placeholder="Confirm your password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-stone-400 hover:text-stone-600"
-            >
-              {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-            </button>
-          </div>
-          {errors.confirmPassword && (
-            <p className="text-red-500 text-sm">{errors.confirmPassword}</p>
-          )}
-        </div>
+        <ValidatedInput
+          label="Confirm Password"
+          name="confirmPassword"
+          type="password"
+          value={formData.confirmPassword}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          errors={errors.confirmPassword || []}
+          touched={touched.confirmPassword}
+          required
+          placeholder="Confirm your password"
+        />
 
         <Button
           type="submit"
           className="w-full bg-teal-600 hover:bg-teal-700 text-white py-3"
-          disabled={loading}
+          disabled={loading || isSubmitting || !isFormValid}
         >
-          {loading ? 'Creating Account...' : 'Create Account'}
+          {loading || isSubmitting ? (
+            <div className="flex items-center space-x-2">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              <span>Creating Account...</span>
+            </div>
+          ) : (
+            "Create Account"
+          )}
         </Button>
       </form>
 
       <div className="mt-8 text-center">
         <p className="text-stone-600">
-          Already have an account?{' '}
+          Already have an account?{" "}
           <button
             onClick={onSwitchToLogin}
             className="text-teal-600 hover:text-teal-700 font-medium"
@@ -201,13 +244,28 @@ const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
         </p>
       </div>
 
-      <div className="mt-6 p-4 bg-stone-50 rounded-lg">
+      {/* Security notice */}
+      <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+        <div className="flex items-start space-x-2">
+          <CheckCircle className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+          <div className="text-xs text-blue-700">
+            <p className="font-medium">Your data is secure</p>
+            <p>
+              We use industry-standard encryption to protect your information
+              and never share your data with third parties.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 p-4 bg-stone-50 rounded-lg">
         <p className="text-sm text-stone-600">
-          By creating an account, you agree to our Terms of Service and Privacy Policy.
+          By creating an account, you agree to our Terms of Service and Privacy
+          Policy.
         </p>
       </div>
     </Card>
-  )
-}
+  );
+};
 
-export default SignupForm
+export default SignupForm;

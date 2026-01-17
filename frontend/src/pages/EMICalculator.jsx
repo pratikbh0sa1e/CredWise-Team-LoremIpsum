@@ -1,114 +1,177 @@
-import React, { useState, useEffect, useCallback } from 'react'
-import { Calculator, PieChart, BarChart3, Info, TrendingUp } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
-import { Slider } from '@/components/ui/slider'
-import { formatCurrency, formatNumber } from '@/lib/utils'
-import { apiEndpoints } from '@/lib/api'
-import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts'
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  Calculator,
+  PieChart,
+  BarChart3,
+  Info,
+  TrendingUp,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card";
+import { Label } from "../components/ui/label";
+import { Slider } from "../components/ui/slider";
+import {
+  formatCurrency,
+  formatNumber,
+  safeToFixed,
+  safeDivision,
+  safeCalculation,
+} from "../lib/utils";
+import { apiEndpoints } from "../lib/api";
+import {
+  PieChart as RechartsPieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from "recharts";
 
 const loanTypes = [
   {
-    type: 'personal',
-    name: 'Personal Loan',
-    description: 'Unsecured loan for personal needs',
-    interestRange: '10.5% - 24%',
+    type: "personal",
+    name: "Personal Loan",
+    description: "Unsecured loan for personal needs",
+    interestRange: "10.5% - 24%",
     maxTenure: 60,
-    color: '#0F766E'
+    color: "#0F766E",
   },
   {
-    type: 'education',
-    name: 'Education Loan',
-    description: 'For higher education expenses',
-    interestRange: '8.5% - 15%',
+    type: "education",
+    name: "Education Loan",
+    description: "For higher education expenses",
+    interestRange: "8.5% - 15%",
     maxTenure: 180,
-    color: '#EA580C'
+    color: "#EA580C",
   },
   {
-    type: 'home',
-    name: 'Home Loan',
-    description: 'For purchasing or constructing home',
-    interestRange: '8% - 12%',
+    type: "home",
+    name: "Home Loan",
+    description: "For purchasing or constructing home",
+    interestRange: "8% - 12%",
     maxTenure: 360,
-    color: '#7C3AED'
-  }
-]
+    color: "#7C3AED",
+  },
+];
 
 const defaultRates = {
   personal: 12.5,
   education: 10.5,
-  home: 9.5
-}
+  home: 9.5,
+};
 
 export default function EMICalculator() {
-  const [selectedLoanType, setSelectedLoanType] = useState('personal')
-  const [loanAmount, setLoanAmount] = useState([500000])
-  const [interestRate, setInterestRate] = useState([defaultRates.personal])
-  const [tenure, setTenure] = useState([36])
-  const [emiResult, setEmiResult] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const [selectedLoanType, setSelectedLoanType] = useState("personal");
+  const [loanAmount, setLoanAmount] = useState([500000]);
+  const [interestRate, setInterestRate] = useState([defaultRates.personal]);
+  const [tenure, setTenure] = useState([36]);
+  const [emiResult, setEmiResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [aiLoanRecommendations, setAiLoanRecommendations] = useState(null);
+  const [marketIntelligence, setMarketIntelligence] = useState(null);
 
   // Debounced calculation function
   const debouncedCalculate = useCallback(async () => {
     try {
-      setLoading(true)
+      setLoading(true);
       const response = await apiEndpoints.calculateEMI({
         loan_type: selectedLoanType,
         principal: loanAmount[0],
         interest_rate: interestRate[0],
-        tenure_months: tenure[0]
-      })
-      setEmiResult(response.data)
+        tenure_months: tenure[0],
+      });
+      setEmiResult(response.data);
+
+      // Get AI-powered loan product recommendations
+      try {
+        const aiRecommendations =
+          await apiEndpoints.aiLoanProductRecommendations({
+            user_profile: {
+              monthly_income: 75000, // Default or get from user profile
+              credit_score: 720,
+              employment_type: "salaried",
+            },
+            loan_purpose: selectedLoanType,
+          });
+
+        setAiLoanRecommendations(aiRecommendations.data);
+      } catch (error) {
+        console.warn("AI recommendations unavailable:", error);
+      }
+
+      // Get market intelligence for current loan type
+      try {
+        const marketData = await apiEndpoints.aiMarketIntelligence();
+        setMarketIntelligence(marketData.data);
+      } catch (error) {
+        console.warn("Market intelligence unavailable:", error);
+      }
     } catch (error) {
-      console.error('Error calculating EMI:', error)
+      console.error("Error calculating EMI:", error);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [selectedLoanType, loanAmount, interestRate, tenure])
+  }, [selectedLoanType, loanAmount, interestRate, tenure]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      debouncedCalculate()
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [debouncedCalculate])
+      debouncedCalculate();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [debouncedCalculate]);
 
   useEffect(() => {
     // Update interest rate when loan type changes
-    setInterestRate([defaultRates[selectedLoanType]])
-  }, [selectedLoanType])
+    setInterestRate([defaultRates[selectedLoanType]]);
+  }, [selectedLoanType]);
 
   const handleLoanTypeChange = (type) => {
-    setSelectedLoanType(type)
-    const maxTenureForType = loanTypes.find(l => l.type === type)?.maxTenure || 60
+    setSelectedLoanType(type);
+    const maxTenureForType =
+      loanTypes.find((l) => l.type === type)?.maxTenure || 60;
     if (tenure[0] > maxTenureForType) {
-      setTenure([maxTenureForType])
+      setTenure([maxTenureForType]);
     }
-  }
+  };
 
-  const currentLoanType = loanTypes.find(l => l.type === selectedLoanType)
-  const maxTenure = currentLoanType?.maxTenure || 60
+  const currentLoanType = loanTypes.find((l) => l.type === selectedLoanType);
+  const maxTenure = currentLoanType?.maxTenure || 60;
 
   // Prepare chart data
-  const pieData = emiResult ? [
-    { name: 'Principal', value: emiResult.principal, color: '#0F766E' },
-    { name: 'Interest', value: emiResult.total_interest, color: '#EA580C' }
-  ] : []
+  const pieData = emiResult
+    ? [
+        { name: "Principal", value: emiResult.principal, color: "#0F766E" },
+        { name: "Interest", value: emiResult.total_interest, color: "#EA580C" },
+      ]
+    : [];
 
-  const yearlyBreakdown = emiResult ? Array.from({ length: Math.ceil(tenure[0] / 12) }, (_, year) => {
-    const yearNumber = year + 1
-    const monthsInYear = Math.min(12, tenure[0] - year * 12)
-    const yearlyEMI = emiResult.monthly_emi * monthsInYear
-    const yearlyInterest = (emiResult.total_interest / tenure[0]) * monthsInYear
-    const yearlyPrincipal = yearlyEMI - yearlyInterest
-    
-    return {
-      year: `Year ${yearNumber}`,
-      principal: yearlyPrincipal,
-      interest: yearlyInterest,
-      total: yearlyEMI
-    }
-  }) : []
+  const yearlyBreakdown = emiResult
+    ? Array.from({ length: Math.ceil(tenure[0] / 12) }, (_, year) => {
+        const yearNumber = year + 1;
+        const monthsInYear = Math.min(12, tenure[0] - year * 12);
+        const yearlyEMI = emiResult.monthly_emi * monthsInYear;
+        const yearlyInterest =
+          (emiResult.total_interest / tenure[0]) * monthsInYear;
+        const yearlyPrincipal = yearlyEMI - yearlyInterest;
+
+        return {
+          year: `Year ${yearNumber}`,
+          principal: yearlyPrincipal,
+          interest: yearlyInterest,
+          total: yearlyEMI,
+        };
+      })
+    : [];
 
   return (
     <div className="min-h-screen bg-background py-8">
@@ -120,7 +183,8 @@ export default function EMICalculator() {
             <span>Smart EMI Calculator</span>
           </h1>
           <p className="mt-2 text-stone-600 max-w-2xl mx-auto">
-            Calculate your loan EMI with interactive sliders and get detailed breakdowns for personal, education, and home loans.
+            Calculate your loan EMI with interactive sliders and get detailed
+            breakdowns for personal, education, and home loans.
           </p>
         </div>
 
@@ -131,7 +195,9 @@ export default function EMICalculator() {
             <Card>
               <CardHeader>
                 <CardTitle>Select Loan Type</CardTitle>
-                <CardDescription>Choose the type of loan you want to calculate</CardDescription>
+                <CardDescription>
+                  Choose the type of loan you want to calculate
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {loanTypes.map((loan) => (
@@ -139,20 +205,26 @@ export default function EMICalculator() {
                     key={loan.type}
                     className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
                       selectedLoanType === loan.type
-                        ? 'border-primary bg-primary/5'
-                        : 'border-stone-200 hover:border-stone-300'
+                        ? "border-primary bg-primary/5"
+                        : "border-stone-200 hover:border-stone-300"
                     }`}
                     onClick={() => handleLoanTypeChange(loan.type)}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <h3 className="font-semibold text-stone-900">{loan.name}</h3>
-                      <div 
-                        className="w-4 h-4 rounded-full" 
+                      <h3 className="font-semibold text-stone-900">
+                        {loan.name}
+                      </h3>
+                      <div
+                        className="w-4 h-4 rounded-full"
                         style={{ backgroundColor: loan.color }}
                       />
                     </div>
-                    <p className="text-sm text-stone-600 mb-1">{loan.description}</p>
-                    <p className="text-xs text-stone-500">Interest: {loan.interestRange}</p>
+                    <p className="text-sm text-stone-600 mb-1">
+                      {loan.description}
+                    </p>
+                    <p className="text-xs text-stone-500">
+                      Interest: {loan.interestRange}
+                    </p>
                   </div>
                 ))}
               </CardContent>
@@ -162,7 +234,9 @@ export default function EMICalculator() {
             <Card>
               <CardHeader>
                 <CardTitle>Loan Parameters</CardTitle>
-                <CardDescription>Adjust the sliders to see real-time EMI changes</CardDescription>
+                <CardDescription>
+                  Adjust the sliders to see real-time EMI changes
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 {/* Loan Amount */}
@@ -176,14 +250,26 @@ export default function EMICalculator() {
                   <Slider
                     value={loanAmount}
                     onValueChange={setLoanAmount}
-                    max={selectedLoanType === 'home' ? 10000000 : selectedLoanType === 'education' ? 2000000 : 1000000}
+                    max={
+                      selectedLoanType === "home"
+                        ? 10000000
+                        : selectedLoanType === "education"
+                          ? 2000000
+                          : 1000000
+                    }
                     min={100000}
                     step={50000}
                     className="w-full"
                   />
                   <div className="flex justify-between text-xs text-stone-500">
                     <span>₹1L</span>
-                    <span>{selectedLoanType === 'home' ? '₹1Cr' : selectedLoanType === 'education' ? '₹20L' : '₹10L'}</span>
+                    <span>
+                      {selectedLoanType === "home"
+                        ? "₹1Cr"
+                        : selectedLoanType === "education"
+                          ? "₹20L"
+                          : "₹10L"}
+                    </span>
                   </div>
                 </div>
 
@@ -192,20 +278,44 @@ export default function EMICalculator() {
                   <div className="flex justify-between items-center">
                     <Label>Interest Rate (Annual)</Label>
                     <span className="text-lg font-semibold text-primary">
-                      {interestRate[0].toFixed(1)}%
+                      {safeToFixed(interestRate[0], 1)}%
                     </span>
                   </div>
                   <Slider
                     value={interestRate}
                     onValueChange={setInterestRate}
-                    max={selectedLoanType === 'personal' ? 24 : selectedLoanType === 'education' ? 15 : 12}
-                    min={selectedLoanType === 'personal' ? 10.5 : selectedLoanType === 'education' ? 8.5 : 8}
+                    max={
+                      selectedLoanType === "personal"
+                        ? 24
+                        : selectedLoanType === "education"
+                          ? 15
+                          : 12
+                    }
+                    min={
+                      selectedLoanType === "personal"
+                        ? 10.5
+                        : selectedLoanType === "education"
+                          ? 8.5
+                          : 8
+                    }
                     step={0.1}
                     className="w-full"
                   />
                   <div className="flex justify-between text-xs text-stone-500">
-                    <span>{selectedLoanType === 'personal' ? '10.5%' : selectedLoanType === 'education' ? '8.5%' : '8%'}</span>
-                    <span>{selectedLoanType === 'personal' ? '24%' : selectedLoanType === 'education' ? '15%' : '12%'}</span>
+                    <span>
+                      {selectedLoanType === "personal"
+                        ? "10.5%"
+                        : selectedLoanType === "education"
+                          ? "8.5%"
+                          : "8%"}
+                    </span>
+                    <span>
+                      {selectedLoanType === "personal"
+                        ? "24%"
+                        : selectedLoanType === "education"
+                          ? "15%"
+                          : "12%"}
+                    </span>
                   </div>
                 </div>
 
@@ -214,7 +324,8 @@ export default function EMICalculator() {
                   <div className="flex justify-between items-center">
                     <Label>Tenure</Label>
                     <span className="text-lg font-semibold text-primary">
-                      {tenure[0]} months ({Math.round(tenure[0] / 12 * 10) / 10} years)
+                      {tenure[0]} months (
+                      {Math.round((tenure[0] / 12) * 10) / 10} years)
                     </span>
                   </div>
                   <Slider
@@ -254,15 +365,25 @@ export default function EMICalculator() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="text-center">
                       <p className="text-sm text-stone-600 mb-1">Monthly EMI</p>
-                      <p className="text-3xl font-bold text-primary">{formatCurrency(emiResult.monthly_emi)}</p>
+                      <p className="text-3xl font-bold text-primary">
+                        {formatCurrency(emiResult.monthly_emi)}
+                      </p>
                     </div>
                     <div className="text-center">
-                      <p className="text-sm text-stone-600 mb-1">Total Interest</p>
-                      <p className="text-2xl font-semibold text-secondary">{formatCurrency(emiResult.total_interest)}</p>
+                      <p className="text-sm text-stone-600 mb-1">
+                        Total Interest
+                      </p>
+                      <p className="text-2xl font-semibold text-secondary">
+                        {formatCurrency(emiResult.total_interest)}
+                      </p>
                     </div>
                     <div className="text-center">
-                      <p className="text-sm text-stone-600 mb-1">Total Payment</p>
-                      <p className="text-2xl font-semibold text-stone-900">{formatCurrency(emiResult.total_payment)}</p>
+                      <p className="text-sm text-stone-600 mb-1">
+                        Total Payment
+                      </p>
+                      <p className="text-2xl font-semibold text-stone-900">
+                        {formatCurrency(emiResult.total_payment)}
+                      </p>
                     </div>
                   </div>
                 ) : null}
@@ -316,11 +437,25 @@ export default function EMICalculator() {
                       <BarChart data={yearlyBreakdown}>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="year" />
-                        <YAxis tickFormatter={(value) => `₹${(value / 100000).toFixed(0)}L`} />
+                        <YAxis
+                          tickFormatter={(value) =>
+                            `₹${safeToFixed(value / 100000, 0)}L`
+                          }
+                        />
                         <Tooltip formatter={(value) => formatCurrency(value)} />
                         <Legend />
-                        <Bar dataKey="principal" stackId="a" fill="#0F766E" name="Principal" />
-                        <Bar dataKey="interest" stackId="a" fill="#EA580C" name="Interest" />
+                        <Bar
+                          dataKey="principal"
+                          stackId="a"
+                          fill="#0F766E"
+                          name="Principal"
+                        />
+                        <Bar
+                          dataKey="interest"
+                          stackId="a"
+                          fill="#EA580C"
+                          name="Interest"
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -341,34 +476,56 @@ export default function EMICalculator() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div className="p-4 bg-green-50 rounded-lg border border-green-200">
-                        <h4 className="font-medium text-green-900 mb-2">Interest Percentage</h4>
+                        <h4 className="font-medium text-green-900 mb-2">
+                          Interest Percentage
+                        </h4>
                         <p className="text-sm text-green-700">
-                          Interest makes up {((emiResult.total_interest / emiResult.total_payment) * 100).toFixed(1)}% 
-                          of your total payment.
+                          Interest makes up{" "}
+                          {safeToFixed(
+                            safeDivision(
+                              emiResult.total_interest,
+                              emiResult.total_payment,
+                            ) * 100,
+                            1,
+                          )}
+                          % of your total payment.
                         </p>
                       </div>
-                      
+
                       <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                        <h4 className="font-medium text-blue-900 mb-2">EMI to Income Ratio</h4>
+                        <h4 className="font-medium text-blue-900 mb-2">
+                          EMI to Income Ratio
+                        </h4>
                         <p className="text-sm text-blue-700">
-                          Keep your EMI below 40% of monthly income for healthy finances.
+                          Keep your EMI below 40% of monthly income for healthy
+                          finances.
                         </p>
                       </div>
                     </div>
-                    
+
                     <div className="space-y-3">
                       <div className="p-4 bg-purple-50 rounded-lg border border-purple-200">
-                        <h4 className="font-medium text-purple-900 mb-2">Prepayment Impact</h4>
+                        <h4 className="font-medium text-purple-900 mb-2">
+                          Prepayment Impact
+                        </h4>
                         <p className="text-sm text-purple-700">
-                          Prepaying ₹{formatNumber(Math.round(emiResult.monthly_emi * 0.2))} monthly 
-                          can save significant interest.
+                          Prepaying ₹
+                          {formatNumber(
+                            Math.round(emiResult.monthly_emi * 0.2),
+                          )}{" "}
+                          monthly can save significant interest.
                         </p>
                       </div>
-                      
+
                       <div className="p-4 bg-orange-50 rounded-lg border border-orange-200">
-                        <h4 className="font-medium text-orange-900 mb-2">Tenure Impact</h4>
+                        <h4 className="font-medium text-orange-900 mb-2">
+                          Tenure Impact
+                        </h4>
                         <p className="text-sm text-orange-700">
-                          Reducing tenure by 1 year can save ₹{formatNumber(Math.round(emiResult.total_interest * 0.1))} 
+                          Reducing tenure by 1 year can save ₹
+                          {formatNumber(
+                            Math.round(emiResult.total_interest * 0.1),
+                          )}
                           in interest.
                         </p>
                       </div>
@@ -381,5 +538,5 @@ export default function EMICalculator() {
         </div>
       </div>
     </div>
-  )
+  );
 }
