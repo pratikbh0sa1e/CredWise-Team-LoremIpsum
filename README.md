@@ -97,7 +97,7 @@ Password: admin123
 
 ## **🎥 Demo Video**
 
-📽️ **[Watch the Complete Demo](https://your-demo-video-link.com)**
+📽️ **[Watch the Complete Demo]([https://your-demo-video-link.com](https://drive.google.com/file/d/1k4MT1a0mZ7u020FvPz6cWfM9Yed4e9eV/view?usp=sharing))**
 
 _6-7 minute comprehensive walkthrough showcasing all features and AI capabilities_
 
