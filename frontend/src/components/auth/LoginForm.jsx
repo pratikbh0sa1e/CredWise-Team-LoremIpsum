@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { Eye, EyeOff, Mail, Lock, LogIn, AlertCircle } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Mail,
+  Lock,
+  LogIn,
+  AlertCircle,
+  Clock,
+  Server,
+} from "lucide-react";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import ValidatedInput from "../forms/ValidatedInput";
@@ -18,6 +27,8 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loginError, setLoginError] = useState(""); // Add login error state
   const [errorTimestamp, setErrorTimestamp] = useState(null); // Track when error was set
+  const [showColdStartWarning, setShowColdStartWarning] = useState(false);
+  const [coldStartTimer, setColdStartTimer] = useState(0);
 
   // Persistent error handling - restore error from localStorage if it exists
   useEffect(() => {
@@ -165,12 +176,32 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
     setIsSubmitting(true);
     setLoginError(""); // Clear previous login errors
 
+    // Show cold start warning after 5 seconds (judges might skip landing page)
+    const coldStartTimeout = setTimeout(() => {
+      setShowColdStartWarning(true);
+      // Start timer
+      const timerInterval = setInterval(() => {
+        setColdStartTimer((prev) => prev + 1);
+      }, 1000);
+
+      // Store interval ID to clear it later
+      window.coldStartTimerInterval = timerInterval;
+    }, 5000);
+
     try {
       const result = await onLogin(
         formData.email,
         formData.password,
         formData.rememberMe,
       );
+
+      // Clear cold start warning and timer
+      clearTimeout(coldStartTimeout);
+      if (window.coldStartTimerInterval) {
+        clearInterval(window.coldStartTimerInterval);
+      }
+      setShowColdStartWarning(false);
+      setColdStartTimer(0);
 
       if (!result || !result.success) {
         const errorMessage =
@@ -206,6 +237,14 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
         setLoginError(""); // Clear errors on success
       }
     } catch (error) {
+      // Clear cold start warning and timer on error
+      clearTimeout(coldStartTimeout);
+      if (window.coldStartTimerInterval) {
+        clearInterval(window.coldStartTimerInterval);
+      }
+      setShowColdStartWarning(false);
+      setColdStartTimer(0);
+
       const errorMessage = "An unexpected error occurred. Please try again.";
       setLoginError(errorMessage);
       setErrorTimestamp(new Date());
@@ -287,6 +326,51 @@ const LoginForm = ({ onLogin, onSwitchToSignup, loading }) => {
                   />
                 </svg>
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* Cold Start Warning Panel */}
+        {showColdStartWarning && (
+          <div className="mb-6 p-4 bg-amber-50 border-2 border-amber-300 rounded-lg shadow-sm">
+            <div className="flex items-start space-x-3">
+              <div className="flex-shrink-0">
+                <Server className="h-6 w-6 text-amber-600 animate-pulse" />
+              </div>
+              <div className="flex-1">
+                <h4 className="text-base font-semibold text-amber-800 mb-2 flex items-center">
+                  <Clock className="h-4 w-4 mr-2" />
+                  Server Starting Up...
+                </h4>
+                <p className="text-sm text-amber-700 leading-relaxed mb-3">
+                  Our backend server is starting up. This usually takes 50-60
+                  seconds on free hosting services.
+                </p>
+                <div className="bg-amber-100 rounded-lg p-3 mb-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-medium text-amber-800">
+                      Progress
+                    </span>
+                    <span className="text-xs text-amber-700">
+                      {coldStartTimer}s elapsed
+                    </span>
+                  </div>
+                  <div className="w-full bg-amber-200 rounded-full h-2">
+                    <div
+                      className="bg-amber-600 h-2 rounded-full transition-all duration-1000 ease-out"
+                      style={{
+                        width: `${Math.min((coldStartTimer / 50) * 100, 100)}%`,
+                      }}
+                    ></div>
+                  </div>
+                </div>
+                <div className="text-xs text-amber-700 space-y-1">
+                  <p>• ✅ This is normal for free hosting services</p>
+                  <p>• ⏱️ Subsequent requests will be instant</p>
+                  <p>• 🔄 Please keep this tab open and wait</p>
+                  <p>• 🚀 Your login will complete automatically</p>
+                </div>
+              </div>
             </div>
           </div>
         )}

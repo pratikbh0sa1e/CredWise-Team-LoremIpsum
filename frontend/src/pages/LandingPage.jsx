@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from "../components/ui/card";
 import { useAuth } from "../contexts/AuthContext";
+import { api } from "../lib/api";
 
 const features = [
   {
@@ -96,6 +97,25 @@ const testimonials = [
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, isAuthenticated } = useAuth();
+
+  // Warm up the server on landing page load
+  useEffect(() => {
+    const warmUpServer = async () => {
+      try {
+        // Make a simple API call to wake up the server
+        await api.get("/health");
+        console.log("✅ Server warmed up successfully");
+      } catch (error) {
+        // Silent fail - this is just for warming up
+        console.log("🔥 Server warming up in background...");
+      }
+    };
+
+    // Warm up server after a short delay to not block initial page render
+    const timer = setTimeout(warmUpServer, 1000);
+
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <div className="flex flex-col">
