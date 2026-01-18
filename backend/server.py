@@ -16,10 +16,23 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import logging
 from pathlib import Path
 from dotenv import load_dotenv
-load_dotenv()
+
+# Load environment variables (try both methods for compatibility)
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')  # Load from .env file
+load_dotenv()  # Load from system environment
 
 # Production environment detection
 IS_PRODUCTION = os.environ.get('RENDER') == 'true'
+
+# Debug environment variables
+print(f"🔧 Environment Debug:")
+print(f"   IS_PRODUCTION: {IS_PRODUCTION}")
+print(f"   RENDER: {os.environ.get('RENDER', 'NOT SET')}")
+print(f"   CORS_ORIGINS: {os.environ.get('CORS_ORIGINS', 'NOT SET')}")
+print(f"   PORT: {os.environ.get('PORT', 'NOT SET')}")
+print(f"   JWT_SECRET_KEY: {'SET' if os.environ.get('JWT_SECRET_KEY') else 'NOT SET'}")
+print("=" * 50)
 
 # Import AI models
 try:
@@ -33,10 +46,6 @@ try:
 except ImportError as e:
     AI_MODELS_AVAILABLE = False
     print(f"WARNING: AI models not available - running in basic mode: {e}")
-
-# Load environment variables
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
 
 # Database setup with production handling
 try:
@@ -1484,9 +1493,19 @@ async def get_all_user_profiles(admin_user: dict = Depends(get_admin_user)):
 
 @api_router.get("/")
 async def root():
+    port = os.environ.get("PORT", "unknown")
+    render_env = os.environ.get("RENDER", "false")
+    cors_origins = os.environ.get('CORS_ORIGINS', 'NOT SET')
+    
     return {
         "message": "CredWise AI - Enhanced API Ready",
         "version": "2.0.0",
+        "environment": {
+            "render": render_env,
+            "port": port,
+            "host": "0.0.0.0" if render_env == "true" else "127.0.0.1",
+            "cors_origins": cors_origins
+        },
         "features": {
             "authentication": "Enhanced with validation",
             "database": "Available" if DATABASE_AVAILABLE else "In-memory fallback",
@@ -1776,10 +1795,14 @@ async def health_check():
 app.include_router(api_router)
 
 # CORS configuration
+cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001').split(',')
+print(f"🌐 CORS Origins loaded: {cors_origins}")
+print(f"🔧 CORS_ORIGINS env var: {os.environ.get('CORS_ORIGINS', 'NOT SET')}")
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001').split(','),
+    allow_origins=cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
