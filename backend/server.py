@@ -40,8 +40,6 @@ load_dotenv(ROOT_DIR / '.env')
 
 # Database setup with production handling
 try:
-    mongo_url = os.environ.get('MONGO_URL')
-    client = AsyncIOMotorClient(mongo_url)
     mongo_url = os.environ.get('MONGODB_URL') or os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
     client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=5000)
     db = client[os.environ.get('DB_NAME', 'credwise')]
@@ -1505,20 +1503,6 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
-
-if __name__ == "__main__":
-    import uvicorn
-    print("STARTING: CredWise API Server Starting...")
-    print("BACKEND: http://127.0.0.1:8000")
-    print("DOCS: http://127.0.0.1:8000/docs")
-    
-    uvicorn.run(
-        "server:app",
-        host="127.0.0.1",
-        port=8000,
-        reload=True,
-        log_level="info"
-    )
 
 # ==================== BUSINESS LOGIC MODELS ====================
 
