@@ -17,6 +17,9 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import logging
 from pathlib import Path
 
+# Production environment detection
+IS_PRODUCTION = os.environ.get('RENDER') == 'true'
+
 # Import AI models
 try:
     from ai_models.credit_scoring_model import credit_model, initialize_credit_model
@@ -24,20 +27,24 @@ try:
     from ai_models.fraud_detection import fraud_detector
     from ai_models.market_intelligence import market_intelligence
     AI_MODELS_AVAILABLE = True
-except ImportError:
+    if IS_PRODUCTION:
+        print("SUCCESS: AI models initialized successfully")
+except ImportError as e:
     AI_MODELS_AVAILABLE = False
-    print("WARNING: AI models not available - running in basic mode")
+    print(f"WARNING: AI models not available - running in basic mode: {e}")
 
 # Load environment variables
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# Database setup
+# Database setup with production handling
 try:
-    mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
-    client = AsyncIOMotorClient(mongo_url)
+    mongo_url = os.environ.get('MONGODB_URL') or os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
+    client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=5000)
     db = client[os.environ.get('DB_NAME', 'credwise')]
     DATABASE_AVAILABLE = True
+    if IS_PRODUCTION:
+        print("SUCCESS: Database connection established")
 except Exception as e:
     print(f"WARNING: Database not available: {e} - using in-memory storage")
     DATABASE_AVAILABLE = False
