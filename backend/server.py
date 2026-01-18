@@ -1795,7 +1795,7 @@ async def health_check():
 app.include_router(api_router)
 
 # CORS configuration
-cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001').split(',')
+cors_origins = [origin.strip() for origin in os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001').split(',')]
 print(f"🌐 CORS Origins loaded: {cors_origins}")
 print(f"🔧 CORS_ORIGINS env var: {os.environ.get('CORS_ORIGINS', 'NOT SET')}")
 
@@ -1803,6 +1803,6 @@ app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
     allow_origins=cors_origins,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
