@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Clean startup script for CredWise backend server
-Suppresses all warnings for a clean console output
+Supports both local development and production deployment
 """
 
 import warnings
@@ -28,17 +28,23 @@ if __name__ == "__main__":
     
     import uvicorn
     
+    # Get port from environment (Render sets PORT env var)
+    port = int(os.environ.get("PORT", 8000))
+    
+    # Use 0.0.0.0 for production (Render) or 127.0.0.1 for local
+    host = "0.0.0.0" if os.environ.get("RENDER") else "127.0.0.1"
+    
     print("✅ Server ready!")
-    print("📍 Backend: http://127.0.0.1:8001")
-    print("📖 API Docs: http://127.0.0.1:8001/docs")
-    print("🔧 Admin: http://127.0.0.1:8001/redoc")
+    print(f"📍 Backend: http://{host}:{port}")
+    print(f"📖 API Docs: http://{host}:{port}/docs")
+    print(f"🔧 Admin: http://{host}:{port}/redoc")
     print("=" * 50)
     
     uvicorn.run(
         "server:app",
-        host="127.0.0.1",
-        port=8001,
-        reload=True,
+        host=host,
+        port=port,
+        reload=False if os.environ.get("RENDER") else True,
         log_level="info",
         access_log=False
     )
