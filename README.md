@@ -54,28 +54,28 @@ CredWise is an innovative web-based platform designed to democratize financial l
 ## **🖼️ Platform Screenshots**
 
 **🔹 Landing Page & Authentication**
-![Landing Page](https://via.placeholder.com/800x400/0f766e/ffffff?text=CredWise+Landing+Page)
+![Landing Page](screenshots/01_landing_page.png)
 
 **🔹 User Dashboard**
-![Dashboard](https://via.placeholder.com/800x400/0f766e/ffffff?text=Personalized+Financial+Dashboard)
+![Dashboard](screenshots/02_dashboard.png)
 
 **🔹 Credit Health Analysis**
-![Credit Analysis](https://via.placeholder.com/800x400/0f766e/ffffff?text=AI-Powered+Credit+Analysis)
+![Credit Analysis](screenshots/03_credit_analysis.png)
 
 **🔹 Loan Eligibility Checker**
-![Loan Eligibility](https://via.placeholder.com/800x400/0f766e/ffffff?text=Comprehensive+Loan+Eligibility)
+![Loan Eligibility](screenshots/04_loan_eligibility.png)
 
 **🔹 EMI Calculator & Simulator**
-![EMI Calculator](https://via.placeholder.com/800x400/0f766e/ffffff?text=Interactive+EMI+Calculator)
+![EMI Calculator](screenshots/05_emi_calculator.png)
 
 **🔹 Loan Comparison Dashboard**
-![Loan Comparison](https://via.placeholder.com/800x400/0f766e/ffffff?text=Multi-Lender+Loan+Comparison)
+![Loan Comparison](screenshots/06_loan_comparison.png)
 
 ---
 
 ## **🌍 Live Deployment**
 
-🔗 **[Access the Live Platform](https://credwise-six.vercel.app)**
+🔗 **[Access the Live Platform](https://credwise-hm075.vercel.app)**
 
 🔗 **[API Documentation](https://hm075-loremipsum.onrender.com/docs)**
 
