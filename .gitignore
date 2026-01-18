@@ -47,6 +47,20 @@ dist
 *token.json*
 *credentials.json*
 
+# Backend environment files
+backend/.env
+backend/.env.*
+
+# Frontend environment files  
+frontend/.env
+frontend/.env.*
+
+# But allow example files
+!**/.env.example
+!**/.env.template
+
+# Note: Only commit .env files that contain no secrets (like .env.example)
+
 # Logs and debug files
 npm-debug.log*
 yarn-debug.log*
@@ -125,8 +139,6 @@ design_guidelines.json
 # Persistent storage files (backend)
 backend/user_profiles.json
 backend/credit_scores.json
-backend/.env
-frontend/.env
 .python-version
 main.py
 pyproject.toml
