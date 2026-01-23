@@ -233,10 +233,12 @@ export default function LandingPage() {
       return;
     }
 
-    const timer = setTimeout(() => {
+    // Ensure DOM is ready and ScrollTrigger calculates correctly
+    const ctx = gsap.context(() => {
       ScrollTrigger.create({
         trigger: statsRef.current,
-        start: "top 80%",
+        start: "top 90%", // Trigger slightly earlier (when top of element hits 90% of viewport)
+        once: true, // Ensure it only runs once
         onEnter: () => {
           const statNumbers =
             statsRef.current?.querySelectorAll(".stat-number") || [];
@@ -247,7 +249,7 @@ export default function LandingPage() {
 
             gsap.to(obj, {
               value: target,
-              duration: 3.5, // Increased from 2 to 3.5 seconds
+              duration: 2.5,
               ease: "power2.out",
               onUpdate: () => {
                 // Handle decimal values (like 4.9) differently from integers
@@ -261,12 +263,12 @@ export default function LandingPage() {
           });
         },
       });
-    }, 100); // Small delay to ensure DOM is ready
+    }, statsRef); // Scope to statsRef
 
-    return () => {
-      clearTimeout(timer);
-      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
-    };
+    // Force refresh to ensure positions are correct
+    ScrollTrigger.refresh();
+
+    return () => ctx.revert();
   }, [prefersReducedMotion]);
 
   // GSAP Testimonials Animation
