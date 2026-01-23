@@ -103,6 +103,15 @@ export async function getSessionHistory(sessionId) {
 }
 
 /**
+ * Get all sessions for a user
+ */
+export async function getUserSessions(userId = null) {
+  const params = userId ? `?user_id=${userId}` : '';
+  const response = await api.get(`${AI_ASSISTANT_BASE}/sessions${params}`);
+  return response.data;
+}
+
+/**
  * Delete a session
  */
 export async function deleteSession(sessionId) {
@@ -148,6 +157,7 @@ export const aiAssistantApi = {
   sendChatMessage,
   streamChatMessage,
   getSessionHistory,
+  getUserSessions,
   deleteSession,
   uploadDocument,
   listDocuments,
