@@ -12,6 +12,7 @@ import {
   GitCompare,
   LogOut,
   Settings,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
@@ -55,6 +56,18 @@ const navigation = [
     icon: GitCompare,
   },
   {
+    name: "AI Recommendations",
+    shortName: "AI Reco",
+    href: "/ai-recommendations",
+    icon: Sparkles,
+  },
+  {
+    name: "AI Assistant",
+    shortName: "Assistant",
+    href: "/ai-assistant",
+    icon: Brain,
+  },
+  {
     name: "Admin Panel",
     shortName: "Admin",
     href: "/admin",
@@ -93,8 +106,8 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* CENTER: Navigation Links */}
-          <div className="hidden lg:flex lg:gap-x-3 xl:gap-x-4 flex-1 justify-center max-w-3xl mx-8">
+          {/* CENTER: Navigation Links - Scrollable on smaller screens */}
+          <div className="hidden lg:flex lg:gap-x-1 xl:gap-x-2 2xl:gap-x-3 flex-1 justify-center max-w-4xl mx-4 overflow-x-auto scrollbar-hide">
             {navigation.map((item) => {
               const Icon = item.icon;
 
@@ -108,15 +121,14 @@ export default function Navbar() {
                   key={item.name}
                   to={item.href}
                   className={cn(
-                    "flex items-center justify-center space-x-2 text-sm font-medium leading-6 px-3 xl:px-4 py-2.5 rounded-lg transition-all duration-200 whitespace-nowrap flex-shrink-0",
+                    "flex items-center justify-center gap-1.5 text-xs xl:text-sm font-medium leading-6 px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 whitespace-nowrap flex-shrink-0",
                     location.pathname === item.href
                       ? "text-teal-600 bg-teal-50 shadow-sm"
                       : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
                   )}
                 >
                   <Icon className="h-4 w-4 flex-shrink-0" />
-                  <span className="hidden xl:block">{item.name}</span>
-                  <span className="xl:hidden text-sm">{item.shortName}</span>
+                  <span className="hidden xl:block">{item.shortName}</span>
                 </Link>
               );
             })}
