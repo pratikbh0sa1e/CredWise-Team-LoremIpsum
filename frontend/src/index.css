@@ -3,6 +3,239 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Custom CSS for Credit Journey Scroll Experience */
+
+/* Ensure smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Credit Journey Section Styling - FIXED BACKGROUND */
+.credit-journey-section {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    #0f172a 0%,
+    #1e293b 50%,
+    #334155 100%
+  ) !important;
+  min-height: 500vh; /* Ensure proper height for scroll */
+}
+
+/* 3D Canvas Styling */
+.credit-journey-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Content Overlay Styling */
+.credit-journey-content {
+  position: relative;
+  z-index: 10;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Journey Phase Transitions - IMPROVED VISIBILITY */
+.journey-phase {
+  transition: opacity 0.8s ease-out; /* SLOWED DOWN */
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  z-index: 10;
+}
+
+/* Ensure text is visible and properly styled - ENHANCED */
+.journey-phase h2 {
+  color: #ffffff !important; /* EXPLICIT white color */
+  text-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.8),
+    0 2px 4px rgba(0, 0, 0, 0.6) !important; /* STRONGER shadow */
+  line-height: 1.1;
+  margin-bottom: 1rem;
+  font-weight: 700;
+  opacity: 1 !important; /* FORCE visibility */
+}
+
+.journey-phase p {
+  color: #f1f5f9 !important; /* EXPLICIT light color */
+  text-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.7),
+    0 1px 3px rgba(0, 0, 0, 0.5) !important; /* STRONGER shadow */
+  line-height: 1.5;
+  margin-bottom: 1rem;
+  opacity: 1 !important; /* FORCE visibility */
+}
+
+/* Teal subtitle color for better contrast */
+.journey-phase p:nth-of-type(1) {
+  color: #5eead4 !important; /* Teal-300 for subtitles */
+}
+
+/* Make sure the first phase is visible by default - ENHANCED */
+.journey-phase[data-phase="intro"] {
+  opacity: 1 !important;
+  display: flex !important;
+}
+
+/* Icon styling for better visibility */
+.journey-phase .w-20 {
+  background-color: #14b8a6 !important; /* Teal-500 */
+  box-shadow:
+    0 8px 25px rgba(20, 184, 166, 0.4),
+    0 4px 10px rgba(0, 0, 0, 0.3) !important;
+  opacity: 1 !important;
+}
+
+/* Prevent text overflow and ensure proper spacing - ENHANCED */
+.credit-journey-content {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Force text rendering and prevent disappearing */
+.journey-phase * {
+  backface-visibility: visible !important;
+  transform-style: preserve-3d;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Ensure proper text layering */
+.journey-phase h2,
+.journey-phase p {
+  position: relative;
+  z-index: 20;
+  display: block !important;
+  visibility: visible !important;
+}
+
+/* Better responsive text sizing - ENHANCED VISIBILITY */
+@media (max-width: 768px) {
+  .journey-phase {
+    padding: 1rem;
+  }
+
+  .journey-phase h2 {
+    font-size: 2rem !important;
+    line-height: 1.2;
+    margin-bottom: 1rem;
+    color: #ffffff !important; /* FORCE white on mobile */
+  }
+
+  .journey-phase p {
+    font-size: 0.9rem !important;
+    line-height: 1.4;
+    margin-bottom: 1rem;
+    color: #f1f5f9 !important; /* FORCE light color on mobile */
+  }
+
+  .journey-phase p:nth-of-type(1) {
+    color: #5eead4 !important; /* FORCE teal on mobile */
+  }
+
+  .journey-phase .w-20 {
+    width: 4rem;
+    height: 4rem;
+    margin-bottom: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .journey-phase h2 {
+    font-size: 1.75rem !important;
+    color: #ffffff !important; /* FORCE white on small mobile */
+  }
+
+  .journey-phase p {
+    font-size: 0.85rem !important;
+    color: #f1f5f9 !important; /* FORCE light color on small mobile */
+  }
+
+  .journey-phase p:nth-of-type(1) {
+    color: #5eead4 !important; /* FORCE teal on small mobile */
+  }
+}
+
+/* Scroll Indicator Animation */
+@keyframes scroll-bounce {
+  0%,
+  20%,
+  50%,
+  80%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-10px);
+  }
+  60% {
+    transform: translateY(-5px);
+  }
+}
+
+.scroll-indicator {
+  animation: scroll-bounce 2s infinite;
+}
+
+/* Performance Optimizations */
+.credit-journey-section * {
+  will-change: transform, opacity;
+}
+
+/* Disable text selection during scroll */
+.credit-journey-section {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* Ensure proper layering */
+.sticky {
+  z-index: 1;
+}
+
+/* Mobile Optimizations */
+@media (max-width: 768px) {
+  .journey-phase h2 {
+    font-size: 2.5rem;
+    line-height: 1.2;
+  }
+
+  .journey-phase p {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  .credit-journey-section * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .scroll-indicator {
+    animation: none;
+  }
+}
+
 @layer base {
   :root {
     --background: 250 249 246;
@@ -111,4 +344,110 @@
 /* Focus styles for accessibility */
 .focus-visible:focus-visible {
   @apply ring-2 ring-teal-500 ring-offset-2 outline-none;
+}
+/* 3D Scene Styles */
+@layer components {
+  .three-scene-container {
+    @apply relative overflow-hidden;
+  }
+
+  .three-scene-container canvas {
+    @apply block max-w-full h-auto;
+  }
+
+  /* Ensure proper rendering on mobile */
+  @media (max-width: 768px) {
+    .three-scene-container {
+      @apply h-64;
+    }
+  }
+
+  /* Reduced motion support */
+  @media (prefers-reduced-motion: reduce) {
+    .three-scene-container * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Performance optimization for 3D scenes */
+  .three-scene-container {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    perspective: 1000px;
+  }
+}
+
+/* Landing page specific styles */
+@layer components {
+  .landing-hero {
+    @apply relative overflow-hidden;
+  }
+
+  .landing-section {
+    @apply py-16 sm:py-24;
+  }
+
+  /* Smooth scrolling for better 3D experience */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Ensure text remains readable over 3D backgrounds */
+  .text-over-3d {
+    @apply relative z-10;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+}
+/* EMERGENCY TEXT VISIBILITY - NUCLEAR OPTION */
+.journey-phase {
+  z-index: 1000 !important;
+  pointer-events: none !important;
+}
+
+.journey-phase h2 {
+  font-size: 4rem !important;
+  color: #ffffff !important;
+  background: rgba(0, 0, 0, 0.5) !important;
+  padding: 1rem !important;
+  border-radius: 0.5rem !important;
+  text-shadow:
+    0 0 20px #ffffff,
+    0 4px 8px rgba(0, 0, 0, 1) !important;
+  border: 2px solid rgba(255, 255, 255, 0.3) !important;
+  margin-bottom: 2rem !important;
+}
+
+.journey-phase p {
+  font-size: 1.5rem !important;
+  color: #ffffff !important;
+  background: rgba(0, 0, 0, 0.4) !important;
+  padding: 0.75rem !important;
+  border-radius: 0.25rem !important;
+  text-shadow:
+    0 0 15px #ffffff,
+    0 2px 4px rgba(0, 0, 0, 1) !important;
+  margin-bottom: 1rem !important;
+}
+
+.journey-phase p:nth-of-type(1) {
+  color: #5eead4 !important;
+  text-shadow:
+    0 0 15px #5eead4,
+    0 2px 4px rgba(0, 0, 0, 1) !important;
+}
+
+/* FORCE FIRST PHASE TO BE VISIBLE */
+.journey-phase[data-phase="intro"] {
+  opacity: 1 !important;
+  visibility: visible !important;
+  display: flex !important;
+  z-index: 1001 !important;
+}
+
+/* DEBUG: Add a visible border to see if the element exists */
+.journey-phase[data-phase="intro"] {
+  border: 3px solid red !important;
+  background: rgba(255, 0, 0, 0.1) !important;
 }
