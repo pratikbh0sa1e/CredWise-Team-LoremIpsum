@@ -18,6 +18,14 @@ FEATURE_FLAGS: Dict[str, Dict] = {
         "description": "AI-powered personalized loan recommendations with GROQ LLM",
         "feature_id": "F014",
         "version": "v2.0.0"
+    },
+    "v2_langgraph_ai_assistant": {
+        "enabled": True,  # Enable for development/demo
+        "rollout_percentage": 100,  # 100% rollout when enabled
+        "allowed_users": [],  # Whitelist for testing
+        "description": "LangGraph-based AI Financial Assistant with streaming chat and RAG",
+        "feature_id": "F015",
+        "version": "v1.0.0"
     }
 }
 

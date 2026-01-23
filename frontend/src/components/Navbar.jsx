@@ -62,6 +62,12 @@ const navigation = [
     icon: Sparkles,
   },
   {
+    name: "AI Assistant",
+    shortName: "Assistant",
+    href: "/ai-assistant",
+    icon: Brain,
+  },
+  {
     name: "Admin Panel",
     shortName: "Admin",
     href: "/admin",

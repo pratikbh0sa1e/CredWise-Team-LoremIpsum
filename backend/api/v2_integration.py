@@ -52,6 +52,28 @@ def integrate_v2_routers(app):
     except Exception as e:
         logger.error(f"Error integrating v2 routers: {e}")
         print(f"❌ Error integrating v2 routers: {e}")
+    
+    # Integrate AI Financial Assistant (F015)
+    try:
+        from modules.llm_financial_agent.router import router as ai_assistant_router
+        from config.feature_flags import is_feature_enabled, get_feature_info
+        
+        feature_info = get_feature_info("v2_langgraph_ai_assistant")
+        
+        if feature_info and is_feature_enabled("v2_langgraph_ai_assistant"):
+            app.include_router(ai_assistant_router)
+            logger.info("✅ v2 AI Financial Assistant router integrated")
+            print("✅ v2 AI Financial Assistant API enabled at /api/v2/ai-assistant")
+        else:
+            logger.info("⏸️ v2 AI Financial Assistant feature is disabled")
+            print("⏸️ v2 AI Financial Assistant API is disabled (feature flag off)")
+            
+    except ImportError as e:
+        logger.warning(f"Could not import AI Assistant router: {e}")
+        print(f"⚠️ AI Assistant router not available: {e}")
+    except Exception as e:
+        logger.error(f"Error integrating AI Assistant router: {e}")
+        print(f"❌ Error integrating AI Assistant router: {e}")
 
 
 def get_v2_routes():
