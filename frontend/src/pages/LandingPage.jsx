@@ -219,32 +219,54 @@ export default function LandingPage() {
 
   // GSAP Stats Counter
   useEffect(() => {
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion) {
+      // If reduced motion is preferred, show values immediately
+      const statNumbers = document.querySelectorAll(".stat-number");
+      statNumbers.forEach((numberEl) => {
+        const target = parseFloat(numberEl.dataset.target);
+        if (target % 1 !== 0) {
+          numberEl.textContent = target.toFixed(1);
+        } else {
+          numberEl.textContent = Math.round(target).toLocaleString();
+        }
+      });
+      return;
+    }
 
-    ScrollTrigger.create({
-      trigger: statsRef.current,
-      start: "top 80%",
-      onEnter: () => {
-        const statNumbers =
-          statsRef.current?.querySelectorAll(".stat-number") || [];
+    const timer = setTimeout(() => {
+      ScrollTrigger.create({
+        trigger: statsRef.current,
+        start: "top 80%",
+        onEnter: () => {
+          const statNumbers =
+            statsRef.current?.querySelectorAll(".stat-number") || [];
 
-        statNumbers.forEach((numberEl) => {
-          const target = parseInt(numberEl.dataset.target);
-          const obj = { value: 0 };
+          statNumbers.forEach((numberEl) => {
+            const target = parseFloat(numberEl.dataset.target);
+            const obj = { value: 0 };
 
-          gsap.to(obj, {
-            value: target,
-            duration: 2,
-            ease: "power2.out",
-            onUpdate: () => {
-              numberEl.textContent = Math.round(obj.value).toLocaleString();
-            },
+            gsap.to(obj, {
+              value: target,
+              duration: 3.5, // Increased from 2 to 3.5 seconds
+              ease: "power2.out",
+              onUpdate: () => {
+                // Handle decimal values (like 4.9) differently from integers
+                if (target % 1 !== 0) {
+                  numberEl.textContent = obj.value.toFixed(1);
+                } else {
+                  numberEl.textContent = Math.round(obj.value).toLocaleString();
+                }
+              },
+            });
           });
-        });
-      },
-    });
+        },
+      });
+    }, 100); // Small delay to ensure DOM is ready
 
-    return () => ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+    return () => {
+      clearTimeout(timer);
+      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+    };
   }, [prefersReducedMotion]);
 
   // GSAP Testimonials Animation
@@ -450,7 +472,10 @@ export default function LandingPage() {
               complete transparency.
             </p>
 
-            <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div
+              className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4"
+              style={{ visibility: "hidden" }}
+            >
               <Link
                 to={
                   isAuthenticated
@@ -490,8 +515,8 @@ export default function LandingPage() {
 
       {/* 2️⃣ CREDIT JOURNEY SECTION - PINNED SCROLL CHOREOGRAPHY */}
       <section
-        className="credit-journey-section relative bg-slate-900 text-white overflow-hidden"
-        style={{ height: "500vh" }}
+        className="credit-journey-section relative text-white overflow-hidden"
+        style={{ height: "100vh", background: "transparent" }}
       >
         {/* 3D Scene Overlay - WITH PROPER BACKGROUND */}
         <div className="sticky top-0 w-full h-screen">
@@ -518,7 +543,7 @@ export default function LandingPage() {
                 style={{
                   position: "absolute",
                   left: "50%",
-                  top: "28%",
+                  top: "26%", // TOP LANE: above card
                   transform: "translateX(-50%)",
                   opacity: 0,
                   whiteSpace: "nowrap",
@@ -536,13 +561,13 @@ export default function LandingPage() {
                 Your Credit Journey Starts Here
               </h1>
 
-              {/* LINE 2 - CENTER LANE */}
+              {/* LINE 2 - UPPER-MIDDLE LANE */}
               <h1
                 className="story-line line-2"
                 style={{
                   position: "absolute",
                   left: "50%",
-                  top: "42%",
+                  top: "38%", // UPPER-MIDDLE LANE: clear of card
                   transform: "translateX(-50%)",
                   opacity: 0,
                   whiteSpace: "nowrap",
@@ -560,13 +585,13 @@ export default function LandingPage() {
                 Understand Your Credit with Clarity
               </h1>
 
-              {/* LINE 3 - CENTER LANE (SAME AS LINE 2) */}
+              {/* LINE 3 - LOWER-MIDDLE LANE */}
               <h1
                 className="story-line line-3"
                 style={{
                   position: "absolute",
                   left: "50%",
-                  top: "42%",
+                  top: "48%", // LOWER-MIDDLE LANE: clear of card
                   transform: "translateX(-50%)",
                   opacity: 0,
                   whiteSpace: "nowrap",
@@ -590,7 +615,7 @@ export default function LandingPage() {
                 style={{
                   position: "absolute",
                   left: "50%",
-                  top: "58%",
+                  top: "60%", // BOTTOM LANE: below card
                   transform: "translateX(-50%)",
                   opacity: 0,
                   whiteSpace: "nowrap",
@@ -745,6 +770,11 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* SPACER SECTION - Creates breathing room after credit journey */}
+      <section className="spacer-section bg-white" style={{ height: "50vh" }}>
+        {/* Empty space for visual separation */}
+      </section>
+
       {/* 3️⃣ HOW IT WORKS SECTION */}
       <section className="relative bg-slate-50 py-24 sm:py-32">
         <div className="relative mx-auto max-w-7xl px-6 lg:px-8">
@@ -763,17 +793,12 @@ export default function LandingPage() {
               return (
                 <div key={step.title} className="text-center">
                   <div className="relative mb-8">
-                    <div className="w-20 h-20 mx-auto bg-gradient-to-br from-teal-500 to-teal-700 rounded-full flex items-center justify-center shadow-lg mb-4">
-                      <span className="text-2xl font-bold text-white">
-                        {index + 1}
-                      </span>
-                    </div>
-                    <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-12 h-12 bg-white rounded-full border-4 border-teal-200 flex items-center justify-center">
+                    <div className="w-12 h-12 mx-auto bg-white rounded-full border-4 border-teal-200 flex items-center justify-center mb-4">
                       <Icon className="w-6 h-6 text-teal-600" />
                     </div>
                   </div>
                   <h3 className="text-xl font-bold text-slate-900 mb-3">
-                    {step.title}
+                    {index + 1}. {step.title}
                   </h3>
                   <p className="text-slate-600">{step.description}</p>
                 </div>
@@ -888,7 +913,7 @@ export default function LandingPage() {
               >
                 <Button
                   size="lg"
-                  className="px-8 py-4 bg-white text-teal-700 font-bold rounded-xl hover:bg-slate-50 transition-all duration-300 transform hover:scale-105 shadow-lg"
+                  className="px-8 py-4 bg-white text-black font-bold rounded-xl hover:bg-slate-50 transition-all duration-300 transform hover:scale-105 shadow-lg"
                 >
                   {isAuthenticated
                     ? user?.is_admin
@@ -900,7 +925,7 @@ export default function LandingPage() {
               <Button
                 variant="outline"
                 size="lg"
-                className="px-8 py-4 border-2 border-teal-200 text-white font-bold rounded-xl hover:bg-teal-700 transition-all duration-300"
+                className="px-8 py-4 border-2 border-teal-200 text-black font-bold rounded-xl hover:bg-teal-700 hover:text-white transition-all duration-300"
               >
                 Watch Demo
               </Button>
