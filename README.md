@@ -1,4 +1,4 @@
-# **[HM075] [CredWise]**
+# **[HM075] []**
 
 # **CREDWISE - AI-Powered Credit Health & Financial Guidance Platform**
 

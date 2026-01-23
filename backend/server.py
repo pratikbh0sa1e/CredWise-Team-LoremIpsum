@@ -49,7 +49,7 @@ except ImportError as e:
 
 # Database setup with production handling
 try:
-    mongo_url = os.environ.get('MONGODB_URL') or os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
+    mongo_url = os.environ.get('MONGODB_URL') or os.environ.get('MONGO_URL')
     client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=5000)
     db = client[os.environ.get('DB_NAME', 'credwise')]
     DATABASE_AVAILABLE = True
@@ -907,9 +907,13 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
         # Store in persistent storage (database or file-based fallback)
         if DATABASE_AVAILABLE:
             try:
-                # Store in database
-                await db.user_profiles.insert_one(profile_dict)
-                logger.info(f"Profile stored in database for user {current_user['id']}")
+                # Store in database - use upsert to allow updates
+                await db.user_profiles.update_one(
+                    {"user_id": current_user['id']},  # Filter by user_id
+                    {"$set": profile_dict},  # Update with new data
+                    upsert=True  # Create if doesn't exist
+                )
+                logger.info(f"Profile stored/updated in database for user {current_user['id']}")
             except Exception as e:
                 logger.warning(f"Database storage failed, using file fallback: {e}")
                 # Fallback to file storage
@@ -1018,6 +1022,113 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
     except Exception as e:
         logger.error(f"Error creating profile: {e}")
         raise HTTPException(status_code=500, detail="Failed to create profile")
+
+@api_router.put("/user/profile/{profile_id}", response_model=dict)
+async def update_user_profile(profile_id: str, profile_data: UserProfileCreate, current_user: dict = Depends(get_current_user)):
+    """Update existing user profile"""
+    try:
+        # Create updated profile dict
+        profile_dict = profile_data.model_dump()
+        profile_dict['user_id'] = current_user['id']
+        profile_dict['email'] = current_user['email']
+        profile_dict['id'] = profile_id
+        profile_dict['updated_at'] = datetime.now(timezone.utc).isoformat()
+        
+        # Recalculate credit score based on updated data
+        if AI_MODELS_AVAILABLE:
+            try:
+                from ai_models.credit_scoring_model import credit_model
+                
+                credit_data = {
+                    'monthly_income': profile_dict.get('monthly_income', 50000),
+                    'monthly_expenses': profile_dict.get('monthly_expenses', 25000),
+                    'existing_emis': profile_dict.get('existing_emis', 0),
+                    'age': profile_dict.get('age', 30),
+                    'employment_stability': 3 if profile_dict.get('employment_type') == 'salaried' else 2,
+                    'credit_history_length': max(1, (profile_dict.get('age', 30) - 18) // 2),
+                    'payment_history_score': 85,
+                    'credit_utilization_ratio': 25,
+                    'debt_to_income_ratio': (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100,
+                    'loan_amount_ratio': 50
+                }
+                
+                prediction = credit_model.predict_credit_score(credit_data)
+                ai_credit_score = int(prediction.get('predicted_score', 650))
+                profile_dict['credit_score'] = max(300, min(850, ai_credit_score))
+                logger.info(f"AI-generated credit score for update: {profile_dict['credit_score']} for user {current_user['id']}")
+                
+            except Exception as e:
+                logger.warning(f"AI credit scoring failed during update: {e}")
+                # Keep existing credit score or calculate basic one
+                income_score = min(100, profile_dict.get('monthly_income', 50000) / 1000)
+                debt_ratio = (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100
+                debt_penalty = max(0, debt_ratio - 30) * 2
+                age_bonus = min(20, max(0, profile_dict.get('age', 30) - 25))
+                calculated_score = 600 + income_score + age_bonus - debt_penalty
+                profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))
+        else:
+            # Simple rule-based credit score
+            income_score = min(100, profile_dict.get('monthly_income', 50000) / 1000)
+            debt_ratio = (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100
+            debt_penalty = max(0, debt_ratio - 30) * 2
+            age_bonus = min(20, max(0, profile_dict.get('age', 30) - 25))
+            calculated_score = 600 + income_score + age_bonus - debt_penalty
+            profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))
+        
+        # Update in database
+        if DATABASE_AVAILABLE:
+            try:
+                result = await db.user_profiles.update_one(
+                    {"user_id": current_user['id']},
+                    {"$set": profile_dict},
+                    upsert=True
+                )
+                logger.info(f"Profile updated in database for user {current_user['id']}, matched: {result.matched_count}, modified: {result.modified_count}")
+            except Exception as e:
+                logger.warning(f"Database update failed, using file fallback: {e}")
+                # Fallback to file storage
+                import json
+                profiles_file = ROOT_DIR / 'user_profiles.json'
+                try:
+                    if profiles_file.exists():
+                        with open(profiles_file, 'r') as f:
+                            profiles_data = json.load(f)
+                    else:
+                        profiles_data = {}
+                    
+                    profiles_data[current_user['id']] = profile_dict
+                    
+                    with open(profiles_file, 'w') as f:
+                        json.dump(profiles_data, f, indent=2, default=str)
+                    logger.info(f"Profile updated in file for user {current_user['id']}")
+                except Exception as file_error:
+                    logger.error(f"File storage also failed: {file_error}")
+        else:
+            # Use file-based storage
+            import json
+            profiles_file = ROOT_DIR / 'user_profiles.json'
+            try:
+                if profiles_file.exists():
+                    with open(profiles_file, 'r') as f:
+                        profiles_data = json.load(f)
+                else:
+                    profiles_data = {}
+                
+                profiles_data[current_user['id']] = profile_dict
+                
+                with open(profiles_file, 'w') as f:
+                    json.dump(profiles_data, f, indent=2, default=str)
+                logger.info(f"Profile updated in file for user {current_user['id']}")
+            except Exception as e:
+                logger.error(f"File storage failed: {e}")
+        
+        return {
+            "message": "Profile updated successfully",
+            "data": profile_dict
+        }
+    except Exception as e:
+        logger.error(f"Error updating profile: {e}")
+        raise HTTPException(status_code=500, detail="Failed to update profile")
 
 @api_router.get("/user/profiles", response_model=list)
 async def get_user_profiles(current_user: dict = Depends(get_current_user)):
@@ -1223,35 +1334,70 @@ async def get_credit_analysis(request_data: dict, current_user: dict = Depends(g
         
         user_profile = request_data.get('user_profile', {})
         
+        # Get credit score from profile - use explicit value or default to 700
+        credit_score = user_profile.get('credit_score')
+        if credit_score is None or credit_score < 300:
+            credit_score = 700  # Sensible default
+        
+        logger.info(f"Credit analysis for user - credit_score: {credit_score}, profile: {user_profile.get('name', 'unknown')}")
+        
         # Prepare data for credit analysis
+        monthly_income = user_profile.get('monthly_income', 50000)
+        existing_emis = user_profile.get('existing_emis', 0)
+        monthly_expenses = user_profile.get('monthly_expenses', 25000)
+        
+        # Calculate debt-to-income ratio safely
+        debt_to_income = (existing_emis / monthly_income * 100) if monthly_income > 0 else 0
+        
         analysis_data = {
-            'monthly_income': user_profile.get('monthly_income', 50000),
-            'monthly_expenses': user_profile.get('monthly_expenses', 25000),
-            'existing_emis': user_profile.get('existing_emis', 5000),
+            'monthly_income': monthly_income,
+            'monthly_expenses': monthly_expenses,
+            'existing_emis': existing_emis,
             'age': user_profile.get('age', 30),
-            'employment_stability': 3,  # Default value
-            'credit_history_length': 5,  # Default value
-            'payment_history_score': 85,  # Default value
-            'credit_utilization_ratio': 25,  # Default value
-            'debt_to_income_ratio': (user_profile.get('existing_emis', 5000) / user_profile.get('monthly_income', 50000)) * 100,
-            'loan_amount_ratio': 100  # Default value
+            'employment_stability': 3,
+            'credit_history_length': 5,
+            'payment_history_score': 85,
+            'credit_utilization_ratio': 25,
+            'debt_to_income_ratio': debt_to_income,
+            'loan_amount_ratio': 100
         }
         
         # Get credit analysis
         if AI_MODELS_AVAILABLE:
-            prediction = credit_model.predict_default_probability(analysis_data)
-            risk_level = "Low" if prediction['ensemble'] < 0.1 else "Medium" if prediction['ensemble'] < 0.3 else "High"
+            try:
+                prediction = credit_model.predict_default_probability(analysis_data)
+                ensemble_score = prediction.get('ensemble', 0.05)
+            except Exception as e:
+                logger.warning(f"AI model prediction failed: {e}")
+                ensemble_score = 0.05
+            
+            risk_level = "Low" if ensemble_score < 0.1 else "Medium" if ensemble_score < 0.3 else "High"
+            
+            # Calculate predicted score - more conservative adjustment
+            if risk_level == "High":
+                score_adjustment = -30
+            elif risk_level == "Medium":
+                score_adjustment = -10
+            else:
+                score_adjustment = 15
+            
+            predicted_score = min(850, max(300, credit_score + score_adjustment))
         else:
-            prediction = {'ensemble': 0.05}
+            ensemble_score = 0.05
             risk_level = "Low"
+            predicted_score = min(850, credit_score + 10)
+        
+        logger.info(f"Credit analysis result - risk: {risk_level}, predicted_score: {predicted_score}")
         
         return {
-            'risk_score': prediction['ensemble'],
+            'risk_score': ensemble_score,
             'risk_level': risk_level,
+            'predicted_score': predicted_score,
+            'credit_score': credit_score,
             'credit_factors': {
                 'payment_history': 'Good',
                 'credit_utilization': 'Low' if analysis_data['credit_utilization_ratio'] < 30 else 'Medium',
-                'debt_to_income': 'Good' if analysis_data['debt_to_income_ratio'] < 30 else 'Fair',
+                'debt_to_income': 'Good' if debt_to_income < 30 else 'Fair' if debt_to_income < 50 else 'Poor',
                 'employment_stability': 'Stable'
             },
             'recommendations': [
@@ -1263,9 +1409,15 @@ async def get_credit_analysis(request_data: dict, current_user: dict = Depends(g
         
     except Exception as e:
         logger.error(f"Error in credit analysis: {e}")
+        # Fallback with sensible defaults
+        credit_score = request_data.get('user_profile', {}).get('credit_score', 700)
+        if credit_score is None or credit_score < 300:
+            credit_score = 700
         return {
             'risk_score': 0.05,
             'risk_level': 'Low',
+            'predicted_score': credit_score,
+            'credit_score': credit_score,
             'credit_factors': {
                 'payment_history': 'Good',
                 'credit_utilization': 'Low',
@@ -2254,6 +2406,17 @@ app.add_middleware(
     allow_origins=cors_origins,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
+)
+
+# ==================== V2 FEATURE INTEGRATION ====================
+# Integrate v2 routers (isolated features, does not modify CORE logic)
+try:
+    from api.v2_integration import integrate_v2_routers
+    integrate_v2_routers(app)
+except ImportError as e:
+    print(f"⏸️ v2 features not available: {e}")
+except Exception as e:
+    print(f"⚠️ v2 integration error: {e}")
 )
 
 # ==================== SERVER STARTUP ====================

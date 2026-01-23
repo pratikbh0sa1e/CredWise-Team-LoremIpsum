@@ -143,3 +143,10 @@ backend/credit_scores.json
 main.py
 pyproject.toml
 uv.lock
+
+RULES
+checkpointer.py
+nodes.py
+rag_tool.py
+service.py
+thread_store.py
