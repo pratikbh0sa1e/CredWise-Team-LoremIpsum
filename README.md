@@ -97,7 +97,7 @@ Password: admin123
 
 ## **🎥 Demo Video**
 
-📽️ **[Watch the Complete Demo]([https://your-demo-video-link.com](https://drive.google.com/file/d/1k4MT1a0mZ7u020FvPz6cWfM9Yed4e9eV/view?usp=sharing))**
+📽️ **[Watch the Complete Demo](<[https://your-demo-video-link.com](https://drive.google.com/file/d/1k4MT1a0mZ7u020FvPz6cWfM9Yed4e9eV/view?usp=sharing)>)**
 
 _6-7 minute comprehensive walkthrough showcasing all features and AI capabilities_
 
@@ -285,6 +285,39 @@ npm run dev
 - Frontend: http://localhost:3000
 - Backend API: http://127.0.0.1:8001/api
 - API Docs: http://127.0.0.1:8001/docs
+
+---
+
+## 📝 Recent Updates & Fixes
+
+### Version 2.1.0 - Credit Score Simulation Fix (January 2026)
+
+#### 🐛 Bug Fixes
+
+- **Fixed "undefined" months in credit score graph**: Resolved month format inconsistency between backend and frontend
+- **Fixed server startup issue**: Added missing uvicorn startup code to `backend/server.py`
+- **Fixed MongoDB ObjectId serialization**: Resolved API response errors when returning profile data
+- **Fixed missing month field**: All credit score entries now include proper month information
+
+#### 🔧 Technical Improvements
+
+- **Standardized month format**: All APIs now use consistent short month names ("Jan", "Feb", "Mar")
+- **Enhanced error handling**: Better ObjectId serialization and API error recovery
+- **Improved data consistency**: Credit score simulation and history now use unified data structure
+- **Updated documentation**: Added comprehensive rules for month formatting and API consistency
+
+#### 📋 Files Modified
+
+- `backend/server.py`: Fixed startup, month formatting, and ObjectId serialization
+- `backend/RULES.md`: Added new rules for credit simulation and month formatting
+- `frontend/RULES.md`: Added API configuration and error handling rules
+- `frontend/.env`: Confirmed correct local API URL configuration
+
+#### 🧹 Cleanup
+
+- Removed temporary test files and duplicate model files
+- Cleaned up unused debugging scripts
+- Updated development rules and guidelines
 
 ---
 

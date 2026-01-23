@@ -949,11 +949,13 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
                 logger.error(f"File storage failed: {e}")
         
         # Also store credit score history
+        current_date = datetime.now(timezone.utc)
         credit_entry = {
             'id': str(uuid.uuid4()),
             'user_id': current_user['id'],
             'score': profile_dict['credit_score'],
-            'date': datetime.now(timezone.utc).isoformat(),
+            'month': current_date.strftime("%b"),  # Add month field
+            'date': current_date.isoformat(),
             'factors': {
                 'income_level': 'good' if profile_dict.get('monthly_income', 0) > 50000 else 'moderate',
                 'debt_burden': 'low' if (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 1)) < 0.3 else 'moderate',
@@ -1004,9 +1006,14 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
             except Exception as e:
                 logger.error(f"Credit score file storage failed: {e}")
         
+        # Remove MongoDB ObjectId before returning
+        return_dict = profile_dict.copy()
+        if '_id' in return_dict:
+            del return_dict['_id']
+        
         return {
             "message": "Profile created successfully with AI-generated credit score",
-            "data": profile_dict
+            "data": return_dict
         }
     except Exception as e:
         logger.error(f"Error creating profile: {e}")
@@ -1084,12 +1091,21 @@ async def get_credit_score(user_id: str, current_user: dict = Depends(get_curren
         
         # If still no scores, return mock data
         if not scores:
-            mock_scores = [
-                {
+            # Generate more realistic mock data with proper month names
+            current_date = datetime.now(timezone.utc)
+            mock_scores = []
+            
+            for i in range(6):
+                # Calculate date for each month going backwards
+                month_date = current_date - timedelta(days=(5-i) * 30)
+                month_name = month_date.strftime("%b")  # Jan, Feb, Mar, etc.
+                
+                mock_scores.append({
                     "id": f"score-{i}",
                     "user_id": user_id,
                     "score": 650 + (i * 10),
-                    "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][i],
+                    "month": month_name,
+                    "date": month_date.isoformat(),
                     "factors": {
                         "payment_history": "Good" if 650 + (i * 10) > 680 else "Fair",
                         "credit_utilization": "Low" if 650 + (i * 10) > 700 else "Medium",
@@ -1097,10 +1113,9 @@ async def get_credit_score(user_id: str, current_user: dict = Depends(get_curren
                         "account_mix": "Good",
                         "new_credit": "Low"
                     },
-                    "timestamp": (datetime.now(timezone.utc) - timedelta(days=150 - (i * 30))).isoformat()
-                }
-                for i in range(6)
-            ]
+                    "timestamp": month_date.isoformat()
+                })
+            
             scores = mock_scores
         
         return scores
@@ -1337,6 +1352,84 @@ async def get_market_intelligence(current_user: dict = Depends(get_current_user)
             },
             'recommendations': ['Monitor market conditions regularly'],
             'last_updated': datetime.now(timezone.utc).isoformat()
+        }
+
+@api_router.post("/ai/fraud-detection", response_model=dict)
+async def detect_fraud(request_data: dict, current_user: dict = Depends(get_current_user)):
+    """AI-powered fraud detection for user applications"""
+    try:
+        if not AI_MODELS_AVAILABLE:
+            return {
+                'overall_risk_level': 'low',
+                'risk_score': 0.1,
+                'total_alerts': 0,
+                'alerts_by_type': {},
+                'high_risk_alerts': [],
+                'all_alerts': [],
+                'recommendations': ['Standard processing acceptable'],
+                'requires_manual_review': False,
+                'auto_approval_eligible': True
+            }
+        
+        from ai_models.fraud_detection import fraud_detector
+        
+        user_data = request_data.get('user_data', {})
+        application_metadata = request_data.get('application_metadata', {
+            'ip_address': '127.0.0.1',
+            'user_agent': 'Unknown',
+            'timestamp': datetime.now().isoformat()
+        })
+        
+        # Run comprehensive fraud check
+        fraud_result = fraud_detector.comprehensive_fraud_check(user_data, application_metadata)
+        
+        # Convert FraudAlert objects to dictionaries for JSON serialization
+        serializable_alerts = []
+        for alert in fraud_result.get('all_alerts', []):
+            serializable_alerts.append({
+                'risk_level': alert.risk_level.value,
+                'confidence': alert.confidence,
+                'fraud_type': alert.fraud_type,
+                'description': alert.description,
+                'indicators': alert.indicators,
+                'recommended_actions': alert.recommended_actions
+            })
+        
+        high_risk_alerts = []
+        for alert in fraud_result.get('high_risk_alerts', []):
+            high_risk_alerts.append({
+                'risk_level': alert.risk_level.value,
+                'confidence': alert.confidence,
+                'fraud_type': alert.fraud_type,
+                'description': alert.description,
+                'indicators': alert.indicators,
+                'recommended_actions': alert.recommended_actions
+            })
+        
+        return {
+            'overall_risk_level': fraud_result['overall_risk_level'],
+            'risk_score': fraud_result['risk_score'],
+            'total_alerts': fraud_result['total_alerts'],
+            'alerts_by_type': fraud_result['alerts_by_type'],
+            'high_risk_alerts': high_risk_alerts,
+            'all_alerts': serializable_alerts,
+            'recommendations': fraud_result['recommendations'],
+            'requires_manual_review': fraud_result['requires_manual_review'],
+            'auto_approval_eligible': fraud_result['auto_approval_eligible']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in fraud detection: {e}")
+        return {
+            'overall_risk_level': 'low',
+            'risk_score': 0.1,
+            'total_alerts': 0,
+            'alerts_by_type': {},
+            'high_risk_alerts': [],
+            'all_alerts': [],
+            'recommendations': ['Manual review recommended due to system error'],
+            'requires_manual_review': True,
+            'auto_approval_eligible': False
         }
 
 # ==================== ADMIN ENDPOINTS ====================
@@ -1585,7 +1678,163 @@ class CreditScoreEntry(BaseModel):
     factors: Dict[str, str]
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+# Enhanced models for Credit Score Simulation
+class CreditScoreHistoryEntry(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    month: str  # Format: "2026-02"
+    opening_score: int
+    emi_status: str  # "PAID", "PARTIALLY_PAID", "MISSED"
+    emi_impact: int
+    utilization_impact: int
+    net_change: int
+    closing_score: int
+    factors: List[Dict[str, str]]  # [{"factor": "EMI Discipline", "impact": "+10", "reason": "..."}]
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class SimulateMonthRequest(BaseModel):
+    user_id: Optional[str] = None  # Optional, will use current user if not provided
+
+class SimulateMonthResponse(BaseModel):
+    month: str
+    old_score: int
+    new_score: int
+    net_change: int
+    emi_status: str
+    explanations: List[Dict[str, str]]
+    financial_snapshot: Dict[str, float]
+
 # ==================== BUSINESS LOGIC FUNCTIONS ====================
+
+def simulate_monthly_credit_behavior(user_profile: Dict) -> Dict:
+    """
+    Simulate monthly credit score changes based on financial behavior
+    
+    Purpose: Demonstrate how monthly financial behavior affects credit score over time,
+    using a transparent and controlled simulation.
+    """
+    
+    # STEP 1: Extract Financial Snapshot
+    monthly_income = user_profile.get('monthly_income', 50000)
+    monthly_expenses = user_profile.get('monthly_expenses', 25000)
+    total_existing_emi = user_profile.get('existing_emis', 0)
+    credit_utilization_ratio = user_profile.get('credit_utilization_ratio', 30)
+    current_credit_score = user_profile.get('credit_score', 650)
+    
+    # STEP 2: Calculate Financial Ratios
+    disposable_income = monthly_income - monthly_expenses - total_existing_emi
+    emi_ratio = (total_existing_emi / monthly_income * 100) if monthly_income > 0 else 0
+    
+    # STEP 3: Determine EMI Payment Status (RULE-BASED)
+    if disposable_income >= 0 and emi_ratio <= 40:
+        emi_status = "PAID"
+        emi_impact = +10
+    elif emi_ratio > 40 and emi_ratio <= 50:
+        emi_status = "PARTIALLY_PAID"
+        emi_impact = -5
+    else:
+        emi_status = "MISSED"
+        emi_impact = -25
+    
+    # STEP 4: Credit Utilization Impact
+    if credit_utilization_ratio < 30:
+        utilization_impact = +5
+    elif credit_utilization_ratio > 50:
+        utilization_impact = -10
+    else:
+        utilization_impact = 0
+    
+    # STEP 5: Calculate Net Change
+    net_change = emi_impact + utilization_impact
+    
+    # STEP 6: Apply Score Limits (300-850)
+    new_score = max(300, min(850, current_credit_score + net_change))
+    actual_change = new_score - current_credit_score
+    
+    # STEP 7: Generate Explanations
+    explanations = []
+    
+    # EMI Discipline Factor
+    if emi_status == "PAID":
+        explanations.append({
+            "factor": "EMI Discipline",
+            "impact": f"+{emi_impact}",
+            "reason": "All EMIs were paid on time this month"
+        })
+    elif emi_status == "PARTIALLY_PAID":
+        explanations.append({
+            "factor": "EMI Discipline",
+            "impact": f"{emi_impact}",
+            "reason": "Some EMI payments were delayed or partial"
+        })
+    else:
+        explanations.append({
+            "factor": "EMI Discipline",
+            "impact": f"{emi_impact}",
+            "reason": "EMI payments were missed this month"
+        })
+    
+    # Credit Utilization Factor
+    if utilization_impact > 0:
+        explanations.append({
+            "factor": "Credit Utilization",
+            "impact": f"+{utilization_impact}",
+            "reason": f"Credit usage was kept below 30% ({credit_utilization_ratio:.1f}%)"
+        })
+    elif utilization_impact < 0:
+        explanations.append({
+            "factor": "Credit Utilization",
+            "impact": f"{utilization_impact}",
+            "reason": f"Credit usage exceeded 50% ({credit_utilization_ratio:.1f}%)"
+        })
+    else:
+        explanations.append({
+            "factor": "Credit Utilization",
+            "impact": "0",
+            "reason": f"Credit usage was moderate ({credit_utilization_ratio:.1f}%)"
+        })
+    
+    # Add score limit explanation if applicable
+    if current_credit_score + net_change != new_score:
+        if new_score == 850:
+            explanations.append({
+                "factor": "Score Limit",
+                "impact": "0",
+                "reason": "Credit score reached maximum limit of 850"
+            })
+        elif new_score == 300:
+            explanations.append({
+                "factor": "Score Limit",
+                "impact": "0",
+                "reason": "Credit score reached minimum limit of 300"
+            })
+    
+    return {
+        'opening_score': current_credit_score,
+        'closing_score': new_score,
+        'net_change': actual_change,
+        'emi_status': emi_status,
+        'emi_impact': emi_impact,
+        'utilization_impact': utilization_impact,
+        'explanations': explanations,
+        'financial_snapshot': {
+            'monthly_income': monthly_income,
+            'monthly_expenses': monthly_expenses,
+            'total_existing_emi': total_existing_emi,
+            'disposable_income': disposable_income,
+            'emi_ratio': emi_ratio,
+            'credit_utilization_ratio': credit_utilization_ratio
+        }
+    }
+
+def get_next_month_string() -> str:
+    """Generate next month string in short format (Jan, Feb, etc.)"""
+    now = datetime.now(timezone.utc)
+    if now.month == 12:
+        next_month = now.replace(year=now.year + 1, month=1)
+    else:
+        next_month = now.replace(month=now.month + 1)
+    return next_month.strftime("%b")  # Returns Jan, Feb, Mar, etc.
 
 def check_eligibility(monthly_income: float, monthly_expenses: float, existing_emis: float, 
                      loan_amount: float, tenure_months: int, loan_type: str, credit_score: int = 650) -> dict:
@@ -1779,6 +2028,206 @@ async def simulate_whatif(request: WhatIfRequest, current_user: dict = Depends(g
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Error in simulation: {str(e)}")
 
+# ==================== CREDIT SIMULATION ENDPOINTS ====================
+
+@api_router.post("/credit/simulate-month", response_model=SimulateMonthResponse)
+async def simulate_monthly_credit_score(
+    request_data: SimulateMonthRequest = SimulateMonthRequest(),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Simulate next month's credit score based on current financial behavior
+    
+    Purpose: Demonstrate how monthly financial behavior affects credit score over time,
+    using a transparent and controlled simulation.
+    """
+    try:
+        # Get user profile
+        user_id = request_data.user_id or current_user['id']
+        
+        # Fetch current user profile
+        user_profile = None
+        if DATABASE_AVAILABLE:
+            try:
+                profile_doc = await db.user_profiles.find_one({"user_id": user_id}, {"_id": 0})
+                if profile_doc:
+                    user_profile = profile_doc
+            except Exception as e:
+                logger.warning(f"Database read failed: {e}")
+        
+        # Fallback to file storage
+        if not user_profile:
+            import json
+            profiles_file = ROOT_DIR / 'user_profiles.json'
+            try:
+                if profiles_file.exists():
+                    with open(profiles_file, 'r') as f:
+                        profiles_data = json.load(f)
+                    if user_id in profiles_data:
+                        user_profile = profiles_data[user_id]
+            except Exception as e:
+                logger.warning(f"File read failed: {e}")
+        
+        if not user_profile:
+            raise HTTPException(status_code=404, detail="User profile not found. Please complete your profile first.")
+        
+        # Run simulation
+        simulation_result = simulate_monthly_credit_behavior(user_profile)
+        
+        # Generate month string
+        next_month = get_next_month_string()
+        
+        # Create credit score history entry
+        history_entry = {
+            'id': str(uuid.uuid4()),
+            'user_id': user_id,
+            'month': next_month,
+            'opening_score': simulation_result['opening_score'],
+            'emi_status': simulation_result['emi_status'],
+            'emi_impact': simulation_result['emi_impact'],
+            'utilization_impact': simulation_result['utilization_impact'],
+            'net_change': simulation_result['net_change'],
+            'closing_score': simulation_result['closing_score'],
+            'factors': simulation_result['explanations'],
+            'created_at': datetime.now(timezone.utc).isoformat()
+        }
+        
+        # Store in database
+        if DATABASE_AVAILABLE:
+            try:
+                # Use credit_score_history collection for detailed simulation data
+                await db.credit_score_history.insert_one(history_entry)
+                
+                # Also update the main credit_scores collection for compatibility
+                credit_entry = {
+                    'id': str(uuid.uuid4()),
+                    'user_id': user_id,
+                    'score': simulation_result['closing_score'],
+                    'date': datetime.now(timezone.utc).isoformat(),
+                    'factors': {
+                        'emi_discipline': simulation_result['emi_status'],
+                        'credit_utilization': f"{user_profile.get('credit_utilization_ratio', 30):.1f}%",
+                        'net_change': f"{simulation_result['net_change']:+d}",
+                        'simulation': 'true'
+                    },
+                    'reason': f'monthly_simulation_{next_month}'
+                }
+                await db.credit_scores.insert_one(credit_entry)
+                
+                # Update user profile with new credit score
+                await db.user_profiles.update_one(
+                    {"user_id": user_id},
+                    {"$set": {
+                        "credit_score": simulation_result['closing_score'],
+                        "updated_at": datetime.now(timezone.utc).isoformat()
+                    }}
+                )
+                
+                logger.info(f"Credit simulation completed for user {user_id}: {simulation_result['opening_score']} -> {simulation_result['closing_score']}")
+                
+            except Exception as e:
+                logger.error(f"Database storage failed: {e}")
+                # Continue with response even if storage fails
+        else:
+            # File-based storage fallback
+            import json
+            
+            # Store in credit score history file
+            history_file = ROOT_DIR / 'credit_score_history.json'
+            try:
+                if history_file.exists():
+                    with open(history_file, 'r') as f:
+                        history_data = json.load(f)
+                else:
+                    history_data = {}
+                
+                if user_id not in history_data:
+                    history_data[user_id] = []
+                history_data[user_id].append(history_entry)
+                
+                with open(history_file, 'w') as f:
+                    json.dump(history_data, f, indent=2, default=str)
+                
+            except Exception as e:
+                logger.error(f"History file storage failed: {e}")
+            
+            # Update user profile file
+            profiles_file = ROOT_DIR / 'user_profiles.json'
+            try:
+                if profiles_file.exists():
+                    with open(profiles_file, 'r') as f:
+                        profiles_data = json.load(f)
+                    
+                    if user_id in profiles_data:
+                        profiles_data[user_id]['credit_score'] = simulation_result['closing_score']
+                        profiles_data[user_id]['updated_at'] = datetime.now(timezone.utc).isoformat()
+                        
+                        with open(profiles_file, 'w') as f:
+                            json.dump(profiles_data, f, indent=2, default=str)
+                        
+            except Exception as e:
+                logger.error(f"Profile file update failed: {e}")
+        
+        # Return simulation response
+        return SimulateMonthResponse(
+            month=next_month,
+            old_score=simulation_result['opening_score'],
+            new_score=simulation_result['closing_score'],
+            net_change=simulation_result['net_change'],
+            emi_status=simulation_result['emi_status'],
+            explanations=simulation_result['explanations'],
+            financial_snapshot=simulation_result['financial_snapshot']
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in credit simulation: {e}")
+        raise HTTPException(status_code=500, detail="Failed to simulate credit score")
+
+@api_router.get("/credit/history/{user_id}", response_model=list)
+async def get_credit_score_history(user_id: str, current_user: dict = Depends(get_current_user)):
+    """Get detailed credit score simulation history for user"""
+    try:
+        history = []
+        
+        # Try database first
+        if DATABASE_AVAILABLE:
+            try:
+                db_history = await db.credit_score_history.find(
+                    {"user_id": current_user['id']}, 
+                    {"_id": 0}
+                ).sort("created_at", 1).to_list(length=None)
+                
+                if db_history:
+                    history = db_history
+                    logger.info(f"Loaded {len(history)} history entries from database for user {current_user['id']}")
+            except Exception as e:
+                logger.warning(f"Database read failed: {e}")
+        
+        # Fallback to file storage
+        if not history:
+            import json
+            history_file = ROOT_DIR / 'credit_score_history.json'
+            try:
+                if history_file.exists():
+                    with open(history_file, 'r') as f:
+                        history_data = json.load(f)
+                    
+                    if current_user['id'] in history_data:
+                        history = history_data[current_user['id']]
+                        # Sort by created_at
+                        history.sort(key=lambda x: x.get('created_at', ''))
+                        logger.info(f"Loaded credit history from file for user {current_user['id']}")
+            except Exception as e:
+                logger.warning(f"File read failed: {e}")
+        
+        return history
+        
+    except Exception as e:
+        logger.error(f"Error getting credit history: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get credit history")
+
 # Health check endpoint
 @api_router.get("/health")
 async def health_check():
@@ -1806,3 +2255,23 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+# ==================== SERVER STARTUP ====================
+
+if __name__ == "__main__":
+    import uvicorn
+    
+    port = int(os.environ.get("PORT", 8000))
+    host = os.environ.get("HOST", "127.0.0.1")
+    
+    print(f"🚀 Starting CredWise API server on {host}:{port}")
+    print(f"📊 Database: {'Connected' if DATABASE_AVAILABLE else 'File-based fallback'}")
+    print(f"🤖 AI Models: {'Loaded' if AI_MODELS_AVAILABLE else 'Basic mode'}")
+    
+    uvicorn.run(
+        "server:app",
+        host=host,
+        port=port,
+        reload=True,
+        log_level="info"
+    )

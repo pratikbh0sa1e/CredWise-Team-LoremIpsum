@@ -169,6 +169,11 @@ export const apiEndpoints = {
     }
   },
 
+  // Credit Score Simulation
+  simulateMonthlyCredit: (data = {}) =>
+    api.post("/credit/simulate-month", data),
+  getCreditHistory: (userId) => api.get(`/credit/history/${userId}`),
+
   // AI Endpoints (with basic fallbacks)
   aiCreditAnalysis: (data) => api.post("/ai/credit-analysis", data),
   aiPersonalizedRecommendations: (data) =>
