@@ -20,6 +20,10 @@ import EligibilityChecker from "./pages/EligibilityChecker";
 import WhatIfSimulator from "./pages/WhatIfSimulator";
 import CreditTracker from "./pages/CreditTracker";
 import LoanComparison from "./pages/LoanComparison";
+import SmartForecasting from "./pages/SmartForecasting";
+import RealLoanBrowser from "./pages/RealLoanBrowser";
+import CreditCardBrowser from "./pages/CreditCardBrowser";
+import CommunitySupport from "./pages/CommunitySupport";
 import AdminPanel from "./pages/AdminPanel";
 
 // v2 Features (F014)
@@ -138,6 +142,58 @@ function App() {
                   <Navbar />
                   <main className="flex-1">
                     <LoanComparison />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/smart-forecasting"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <SmartForecasting />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/real-loan-browser"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <RealLoanBrowser />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/credit-card-browser"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <CreditCardBrowser />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/community-support"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <CommunitySupport />
                   </main>
                   <Footer />
                 </ProtectedRoute>
