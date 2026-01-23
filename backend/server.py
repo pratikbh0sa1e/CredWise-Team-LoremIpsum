@@ -36,16 +36,23 @@ print("=" * 50)
 
 # Import AI models
 try:
+    import sys
+    import os
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    
     from ai_models.credit_scoring_model import credit_model, initialize_credit_model
     from ai_models.recommendation_engine import recommendation_engine
     from ai_models.fraud_detection import fraud_detector
     from ai_models.market_intelligence import market_intelligence
+    from ai_models.eligibility_forecasting import eligibility_forecaster, initialize_eligibility_forecaster
     AI_MODELS_AVAILABLE = True
     if IS_PRODUCTION:
         print("SUCCESS: AI models initialized successfully")
 except ImportError as e:
     AI_MODELS_AVAILABLE = False
     print(f"WARNING: AI models not available - running in basic mode: {e}")
+    print(f"Current working directory: {os.getcwd()}")
+    print(f"Python path: {sys.path}")
 
 # Database setup with production handling
 try:
@@ -114,9 +121,16 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
 if AI_MODELS_AVAILABLE:
     try:
         initialize_credit_model()
-        print("SUCCESS: AI models initialized successfully")
+        print("SUCCESS: Credit scoring model initialized")
+        
+        # Initialize forecasting models
+        initialize_eligibility_forecaster()
+        print("SUCCESS: Eligibility forecasting model initialized")
+        
+        print("SUCCESS: All AI models initialized successfully")
     except Exception as e:
         print(f"WARNING: Could not initialize AI models: {e}")
+        AI_MODELS_AVAILABLE = False
 
 # In-memory storage for demo (fallback when database is not available)
 users_db = {}
@@ -379,6 +393,31 @@ class UserProfileUpdate(BaseModel):
     monthly_expenses: Optional[float] = Field(None, ge=0)
     existing_emis: Optional[float] = Field(None, ge=0)
     employment_type: Optional[str] = Field(None, pattern="^(salaried|self_employed|business_owner|freelancer|student|retired)$")
+
+# ==================== FORECASTING MODELS ====================
+
+class EligibilityForecastRequest(BaseModel):
+    user_profile: Dict
+    loan_types: Optional[List[str]] = Field(default=None, description="List of loan types: personal_loan, home_loan, education_loan, business_loan, car_loan")
+    horizons: Optional[List[int]] = Field(default=None, description="Forecast horizons in months: 1, 3, 6, 12")
+
+class OptimalTimingRequest(BaseModel):
+    user_profile: Dict
+    loan_types: Optional[List[str]] = Field(default=None, description="List of loan types to analyze")
+
+class ImprovementPathRequest(BaseModel):
+    user_profile: Dict
+    target_loan_type: str = Field(..., description="Target loan type: personal_loan, home_loan, education_loan, business_loan, car_loan")
+    target_horizon: int = Field(default=6, ge=1, le=12, description="Target timeline in months")
+
+class WhatIfScenarioRequest(BaseModel):
+    user_profile: Dict
+    scenarios: List[Dict] = Field(..., description="List of scenarios with name and changes")
+
+class ForecastingAnalysisRequest(BaseModel):
+    user_profile: Dict
+    analysis_type: str = Field(..., pattern="^(comprehensive|quick|targeted)$")
+    focus_areas: Optional[List[str]] = Field(default=None, description="Specific areas to focus on")
 
 # ==================== AUTHENTICATION FUNCTIONS ====================
 
@@ -907,8 +946,8 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
         # Store in persistent storage (database or file-based fallback)
         if DATABASE_AVAILABLE:
             try:
-                # Store in database
-                await db.user_profiles.insert_one(profile_dict)
+                # Store in database (remove _id from response)
+                result = await db.user_profiles.insert_one(profile_dict)
                 logger.info(f"Profile stored in database for user {current_user['id']}")
             except Exception as e:
                 logger.warning(f"Database storage failed, using file fallback: {e}")
@@ -961,56 +1000,26 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
             }
         }
         
-        # Store credit score in persistent storage
         if DATABASE_AVAILABLE:
             try:
                 await db.credit_scores.insert_one(credit_entry)
-            except Exception:
-                # Fallback to file storage
-                import json
-                scores_file = ROOT_DIR / 'credit_scores.json'
-                try:
-                    if scores_file.exists():
-                        with open(scores_file, 'r') as f:
-                            scores_data = json.load(f)
-                    else:
-                        scores_data = {}
-                    
-                    if current_user['id'] not in scores_data:
-                        scores_data[current_user['id']] = []
-                    scores_data[current_user['id']].append(credit_entry)
-                    
-                    with open(scores_file, 'w') as f:
-                        json.dump(scores_data, f, indent=2, default=str)
-                except Exception as e:
-                    logger.error(f"Credit score file storage failed: {e}")
-        else:
-            # File-based storage for credit scores
-            import json
-            scores_file = ROOT_DIR / 'credit_scores.json'
-            try:
-                if scores_file.exists():
-                    with open(scores_file, 'r') as f:
-                        scores_data = json.load(f)
-                else:
-                    scores_data = {}
-                
-                if current_user['id'] not in scores_data:
-                    scores_data[current_user['id']] = []
-                scores_data[current_user['id']].append(credit_entry)
-                
-                with open(scores_file, 'w') as f:
-                    json.dump(scores_data, f, indent=2, default=str)
             except Exception as e:
-                logger.error(f"Credit score file storage failed: {e}")
+                logger.warning(f"Credit score storage failed: {e}")
+        
+        # Return clean profile data (without MongoDB ObjectId)
+        response_data = profile_dict.copy()
+        if '_id' in response_data:
+            del response_data['_id']  # Remove ObjectId from response
         
         return {
-            "message": "Profile created successfully with AI-generated credit score",
-            "data": profile_dict
+            'success': True,
+            'message': 'Profile created successfully',
+            'profile': response_data
         }
+        
     except Exception as e:
         logger.error(f"Error creating profile: {e}")
-        raise HTTPException(status_code=500, detail="Failed to create profile")
+        raise HTTPException(status_code=500, detail=f"Failed to create profile: {str(e)}")
 
 @api_router.get("/user/profiles", response_model=list)
 async def get_user_profiles(current_user: dict = Depends(get_current_user)):
@@ -1337,6 +1346,414 @@ async def get_market_intelligence(current_user: dict = Depends(get_current_user)
             },
             'recommendations': ['Monitor market conditions regularly'],
             'last_updated': datetime.now(timezone.utc).isoformat()
+        }
+
+# ==================== SMART ELIGIBILITY FORECASTING ENDPOINTS ====================
+
+@api_router.post("/ai/eligibility-forecast", response_model=dict)
+async def get_eligibility_forecast(
+    request: EligibilityForecastRequest, 
+    current_user: dict = Depends(get_current_user)
+):
+    """Get smart eligibility forecasting for multiple loan types and time horizons"""
+    try:
+        if not AI_MODELS_AVAILABLE:
+            # Fallback response when AI models are not available
+            return {
+                'success': False,
+                'error': 'AI models are currently unavailable. Please try again later.',
+                'forecasts': [],
+                'total_forecasts': 0,
+                'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+                'fallback_mode': True
+            }
+        
+        from ai_models.eligibility_forecasting import eligibility_forecaster, LoanType, ForecastHorizon
+        
+        # Convert string loan types to enum
+        loan_types = None
+        if request.loan_types:
+            loan_types = []
+            for lt in request.loan_types:
+                try:
+                    loan_types.append(LoanType(lt))
+                except ValueError:
+                    logger.warning(f"Invalid loan type: {lt}")
+        
+        # Convert horizons to enum
+        horizons = None
+        if request.horizons:
+            horizons = []
+            for h in request.horizons:
+                try:
+                    horizons.append(ForecastHorizon(h))
+                except ValueError:
+                    logger.warning(f"Invalid horizon: {h}")
+        
+        # Add default temporal features if missing
+        user_profile = request.user_profile.copy()
+        user_profile.setdefault('income_growth_rate', 0.08)  # 8% annual growth
+        user_profile.setdefault('expense_trend', 0.05)       # 5% annual growth
+        user_profile.setdefault('emi_reduction_timeline', 0) # No EMI reduction planned
+        user_profile.setdefault('credit_score_trend', 2)     # 2 points per month
+        user_profile.setdefault('market_rate_trend', -0.1)   # Slight decline
+        user_profile.setdefault('seasonal_factor', 0)
+        user_profile.setdefault('employment_stability', 2)   # 2 years
+        user_profile.setdefault('credit_history_length', 5)  # 5 years
+        user_profile.setdefault('payment_history_score', 85) # 85/100
+        user_profile.setdefault('credit_utilization_ratio', 25) # 25%
+        
+        # Calculate debt-to-income ratio if missing
+        if 'debt_to_income_ratio' not in user_profile:
+            existing_emis = user_profile.get('existing_emis', 0)
+            monthly_income = user_profile.get('monthly_income', 50000)
+            user_profile['debt_to_income_ratio'] = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+        
+        # Get forecasts
+        forecasts = eligibility_forecaster.predict_eligibility_forecast(
+            user_profile, loan_types, horizons
+        )
+        
+        # Convert to serializable format
+        serializable_forecasts = []
+        for forecast in forecasts:
+            serializable_forecasts.append({
+                'loan_type': forecast.loan_type.value,
+                'horizon_months': forecast.horizon_months,
+                'eligibility_probability': round(forecast.eligibility_probability, 3),
+                'eligibility_status': forecast.eligibility_status.value,
+                'max_loan_amount': round(forecast.max_loan_amount, 0),
+                'estimated_interest_rate': round(forecast.estimated_interest_rate, 2),
+                'confidence_score': round(forecast.confidence_score, 3),
+                'key_factors': forecast.key_factors,
+                'improvement_potential': round(forecast.improvement_potential, 3)
+            })
+        
+        return {
+            'success': True,
+            'forecasts': serializable_forecasts,
+            'total_forecasts': len(serializable_forecasts),
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+            'user_id': current_user['id']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in eligibility forecasting: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'forecasts': [],
+            'total_forecasts': 0,
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat()
+        }
+
+@api_router.post("/ai/optimal-timing", response_model=dict)
+async def get_optimal_timing(
+    request: OptimalTimingRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get optimal timing recommendations for loan applications"""
+    try:
+        from ai_models.eligibility_forecasting import eligibility_forecaster, LoanType
+        
+        # Convert string loan types to enum
+        loan_types = None
+        if request.loan_types:
+            loan_types = []
+            for lt in request.loan_types:
+                try:
+                    loan_types.append(LoanType(lt))
+                except ValueError:
+                    logger.warning(f"Invalid loan type: {lt}")
+        
+        # Add default temporal features
+        user_profile = request.user_profile.copy()
+        user_profile.setdefault('income_growth_rate', 0.08)
+        user_profile.setdefault('expense_trend', 0.05)
+        user_profile.setdefault('emi_reduction_timeline', 0)
+        user_profile.setdefault('credit_score_trend', 2)
+        user_profile.setdefault('market_rate_trend', -0.1)
+        user_profile.setdefault('seasonal_factor', 0)
+        user_profile.setdefault('employment_stability', 2)
+        user_profile.setdefault('credit_history_length', 5)
+        user_profile.setdefault('payment_history_score', 85)
+        user_profile.setdefault('credit_utilization_ratio', 25)
+        
+        if 'debt_to_income_ratio' not in user_profile:
+            existing_emis = user_profile.get('existing_emis', 0)
+            monthly_income = user_profile.get('monthly_income', 50000)
+            user_profile['debt_to_income_ratio'] = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+        
+        # Get optimal timing
+        optimal_timings = eligibility_forecaster.find_optimal_timing(user_profile, loan_types)
+        
+        # Convert to serializable format
+        serializable_timings = []
+        for timing in optimal_timings:
+            serializable_timings.append({
+                'loan_type': timing.loan_type.value,
+                'optimal_month': timing.optimal_month,
+                'optimal_date': timing.optimal_date.isoformat(),
+                'probability_improvement': round(timing.probability_improvement, 3),
+                'reasons': timing.reasons,
+                'expected_benefits': timing.expected_benefits
+            })
+        
+        return {
+            'success': True,
+            'optimal_timings': serializable_timings,
+            'total_recommendations': len(serializable_timings),
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+            'user_id': current_user['id']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in optimal timing analysis: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'optimal_timings': [],
+            'total_recommendations': 0,
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat()
+        }
+
+@api_router.post("/ai/improvement-paths", response_model=dict)
+async def get_improvement_paths(
+    request: ImprovementPathRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get actionable improvement paths for better loan eligibility"""
+    try:
+        from ai_models.eligibility_forecasting import eligibility_forecaster, LoanType
+        
+        # Convert string to enum
+        try:
+            target_loan_type = LoanType(request.target_loan_type)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid loan type: {request.target_loan_type}")
+        
+        # Add default temporal features
+        user_profile = request.user_profile.copy()
+        user_profile.setdefault('income_growth_rate', 0.08)
+        user_profile.setdefault('expense_trend', 0.05)
+        user_profile.setdefault('emi_reduction_timeline', 0)  # Add missing field
+        user_profile.setdefault('credit_score_trend', 2)
+        user_profile.setdefault('employment_stability', 2)
+        user_profile.setdefault('credit_history_length', 5)
+        user_profile.setdefault('payment_history_score', 85)
+        user_profile.setdefault('credit_utilization_ratio', 25)
+        
+        if 'debt_to_income_ratio' not in user_profile:
+            existing_emis = user_profile.get('existing_emis', 0)
+            monthly_income = user_profile.get('monthly_income', 50000)
+            user_profile['debt_to_income_ratio'] = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+        
+        # Get improvement paths
+        improvement_paths = eligibility_forecaster.generate_improvement_paths(
+            user_profile, target_loan_type, request.target_horizon
+        )
+        
+        # Convert to serializable format
+        serializable_paths = []
+        for path in improvement_paths:
+            serializable_paths.append({
+                'factor': path.factor,
+                'current_value': path.current_value,
+                'target_value': path.target_value,
+                'timeline_months': path.timeline_months,
+                'impact_on_eligibility': round(path.impact_on_eligibility, 3),
+                'action_items': path.action_items
+            })
+        
+        return {
+            'success': True,
+            'target_loan_type': request.target_loan_type,
+            'target_horizon': request.target_horizon,
+            'improvement_paths': serializable_paths,
+            'total_paths': len(serializable_paths),
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+            'user_id': current_user['id']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in improvement paths analysis: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'improvement_paths': [],
+            'total_paths': 0,
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat()
+        }
+
+@api_router.post("/ai/what-if-scenarios", response_model=dict)
+async def analyze_what_if_scenarios(
+    request: WhatIfScenarioRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Analyze what-if scenarios for financial changes"""
+    try:
+        from ai_models.eligibility_forecasting import eligibility_forecaster
+        
+        # Add default temporal features to base profile
+        user_profile = request.user_profile.copy()
+        user_profile.setdefault('income_growth_rate', 0.08)
+        user_profile.setdefault('expense_trend', 0.05)
+        user_profile.setdefault('emi_reduction_timeline', 0)  # Add missing field
+        user_profile.setdefault('credit_score_trend', 2)
+        user_profile.setdefault('employment_stability', 2)
+        user_profile.setdefault('credit_history_length', 5)
+        user_profile.setdefault('payment_history_score', 85)
+        user_profile.setdefault('credit_utilization_ratio', 25)
+        
+        if 'debt_to_income_ratio' not in user_profile:
+            existing_emis = user_profile.get('existing_emis', 0)
+            monthly_income = user_profile.get('monthly_income', 50000)
+            user_profile['debt_to_income_ratio'] = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+        
+        # Analyze scenarios
+        what_if_results = eligibility_forecaster.analyze_what_if_scenarios(user_profile, request.scenarios)
+        
+        # Convert to serializable format
+        serializable_results = []
+        for result in what_if_results:
+            serializable_forecasts = []
+            for forecast in result.forecasts:
+                serializable_forecasts.append({
+                    'loan_type': forecast.loan_type.value,
+                    'horizon_months': forecast.horizon_months,
+                    'eligibility_probability': round(forecast.eligibility_probability, 3),
+                    'eligibility_status': forecast.eligibility_status.value,
+                    'max_loan_amount': round(forecast.max_loan_amount, 0),
+                    'estimated_interest_rate': round(forecast.estimated_interest_rate, 2),
+                    'confidence_score': round(forecast.confidence_score, 3)
+                })
+            
+            serializable_results.append({
+                'scenario_name': result.scenario_name,
+                'changes': result.changes,
+                'forecasts': serializable_forecasts,
+                'improvement_summary': result.improvement_summary
+            })
+        
+        return {
+            'success': True,
+            'scenarios': serializable_results,
+            'total_scenarios': len(serializable_results),
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+            'user_id': current_user['id']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in what-if scenario analysis: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'scenarios': [],
+            'total_scenarios': 0,
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat()
+        }
+
+@api_router.post("/ai/comprehensive-forecasting-analysis", response_model=dict)
+async def get_comprehensive_forecasting_analysis(
+    request: ForecastingAnalysisRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get comprehensive forecasting analysis combining all forecasting features"""
+    try:
+        from ai_models.eligibility_forecasting import eligibility_forecaster, LoanType, ForecastHorizon
+        
+        # Add default temporal features
+        user_profile = request.user_profile.copy()
+        user_profile.setdefault('income_growth_rate', 0.08)
+        user_profile.setdefault('expense_trend', 0.05)
+        user_profile.setdefault('credit_score_trend', 2)
+        user_profile.setdefault('employment_stability', 2)
+        user_profile.setdefault('credit_history_length', 5)
+        user_profile.setdefault('payment_history_score', 85)
+        user_profile.setdefault('credit_utilization_ratio', 25)
+        
+        if 'debt_to_income_ratio' not in user_profile:
+            existing_emis = user_profile.get('existing_emis', 0)
+            monthly_income = user_profile.get('monthly_income', 50000)
+            user_profile['debt_to_income_ratio'] = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+        
+        # Get all forecasting data
+        forecasts = eligibility_forecaster.predict_eligibility_forecast(user_profile)
+        optimal_timings = eligibility_forecaster.find_optimal_timing(user_profile)
+        
+        # Get improvement paths for the most relevant loan type
+        best_loan_type = max(forecasts, key=lambda f: f.eligibility_probability).loan_type
+        improvement_paths = eligibility_forecaster.generate_improvement_paths(user_profile, best_loan_type, 6)
+        
+        # Convert to serializable format
+        serializable_forecasts = []
+        for forecast in forecasts:
+            serializable_forecasts.append({
+                'loan_type': forecast.loan_type.value,
+                'horizon_months': forecast.horizon_months,
+                'eligibility_probability': round(forecast.eligibility_probability, 3),
+                'eligibility_status': forecast.eligibility_status.value,
+                'max_loan_amount': round(forecast.max_loan_amount, 0),
+                'estimated_interest_rate': round(forecast.estimated_interest_rate, 2),
+                'confidence_score': round(forecast.confidence_score, 3),
+                'key_factors': forecast.key_factors,
+                'improvement_potential': round(forecast.improvement_potential, 3)
+            })
+        
+        serializable_timings = []
+        for timing in optimal_timings:
+            serializable_timings.append({
+                'loan_type': timing.loan_type.value,
+                'optimal_month': timing.optimal_month,
+                'optimal_date': timing.optimal_date.isoformat(),
+                'probability_improvement': round(timing.probability_improvement, 3),
+                'reasons': timing.reasons,
+                'expected_benefits': timing.expected_benefits
+            })
+        
+        serializable_paths = []
+        for path in improvement_paths:
+            serializable_paths.append({
+                'factor': path.factor,
+                'current_value': path.current_value,
+                'target_value': path.target_value,
+                'timeline_months': path.timeline_months,
+                'impact_on_eligibility': round(path.impact_on_eligibility, 3),
+                'action_items': path.action_items
+            })
+        
+        # Generate summary insights
+        best_opportunities = [f for f in forecasts if f.eligibility_probability > 0.7]
+        immediate_actions = [p for p in improvement_paths if p.timeline_months <= 3]
+        
+        return {
+            'success': True,
+            'analysis_type': request.analysis_type,
+            'user_profile_summary': {
+                'monthly_income': user_profile.get('monthly_income'),
+                'credit_score': user_profile.get('credit_score'),
+                'debt_to_income_ratio': round(user_profile.get('debt_to_income_ratio', 0), 1),
+                'employment_stability': user_profile.get('employment_stability')
+            },
+            'forecasts': serializable_forecasts,
+            'optimal_timings': serializable_timings,
+            'improvement_paths': serializable_paths,
+            'summary_insights': {
+                'best_loan_opportunities': len(best_opportunities),
+                'immediate_improvement_actions': len(immediate_actions),
+                'overall_financial_health': 'Good' if user_profile.get('credit_score', 650) > 700 else 'Fair',
+                'recommended_focus': best_loan_type.value if best_loan_type else 'personal_loan'
+            },
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+            'user_id': current_user['id']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in comprehensive forecasting analysis: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat()
         }
 
 # ==================== ADMIN ENDPOINTS ====================

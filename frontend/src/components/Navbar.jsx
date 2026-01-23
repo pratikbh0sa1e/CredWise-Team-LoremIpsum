@@ -37,10 +37,16 @@ const navigation = [
     icon: CheckCircle,
   },
   {
+    name: "Smart Forecasting",
+    shortName: "Forecast",
+    href: "/smart-forecasting",
+    icon: TrendingUp,
+  },
+  {
     name: "What-If Simulator",
     shortName: "What-If",
     href: "/what-if-simulator",
-    icon: TrendingUp,
+    icon: Brain,
   },
   {
     name: "Credit Tracker",

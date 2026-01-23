@@ -20,6 +20,7 @@ import EligibilityChecker from "./pages/EligibilityChecker";
 import WhatIfSimulator from "./pages/WhatIfSimulator";
 import CreditTracker from "./pages/CreditTracker";
 import LoanComparison from "./pages/LoanComparison";
+import SmartForecasting from "./pages/SmartForecasting";
 import AdminPanel from "./pages/AdminPanel";
 
 // Components
@@ -132,6 +133,19 @@ function App() {
                   <Navbar />
                   <main className="flex-1">
                     <LoanComparison />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/smart-forecasting"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <SmartForecasting />
                   </main>
                   <Footer />
                 </ProtectedRoute>
