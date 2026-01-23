@@ -21,6 +21,8 @@ import WhatIfSimulator from "./pages/WhatIfSimulator";
 import CreditTracker from "./pages/CreditTracker";
 import LoanComparison from "./pages/LoanComparison";
 import SmartForecasting from "./pages/SmartForecasting";
+import RealLoanBrowser from "./pages/RealLoanBrowser";
+import CommunitySupport from "./pages/CommunitySupport";
 import AdminPanel from "./pages/AdminPanel";
 
 // Components
@@ -146,6 +148,32 @@ function App() {
                   <Navbar />
                   <main className="flex-1">
                     <SmartForecasting />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/real-loan-browser"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <RealLoanBrowser />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/community-support"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <CommunitySupport />
                   </main>
                   <Footer />
                 </ProtectedRoute>

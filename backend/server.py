@@ -75,6 +75,25 @@ async def lifespan(app: FastAPI):
     logger.info(f"Database: {'Available' if DATABASE_AVAILABLE else 'In-memory fallback'}")
     logger.info(f"AI Models: {'Available' if AI_MODELS_AVAILABLE else 'Basic mode'}")
     
+    # Initialize cache service
+    from cache_service import init_cache_service
+    init_cache_service()
+    logger.info("Cache service initialized")
+    
+    # Initialize community service
+    if DATABASE_AVAILABLE:
+        from community_service import CommunityService
+        global community_service
+        community_service = CommunityService(db)
+        
+        # Initialize default channels
+        await community_service.initialize_default_channels()
+        logger.info("Community service initialized with default channels")
+        
+        # Set global service instance
+        import community_service as cs
+        cs.community_service = community_service
+    
     # Initialize demo users in database if available
     if DATABASE_AVAILABLE:
         try:
@@ -1311,10 +1330,17 @@ async def get_loan_product_recommendations(request_data: dict, current_user: dic
 async def get_market_intelligence(current_user: dict = Depends(get_current_user)):
     """Get AI-powered market intelligence"""
     try:
+        # Check cache first
+        cache = get_cache_service()
+        cached_data = await cache.get_market_data()
+        if cached_data:
+            cached_data['cached'] = True
+            return cached_data
+        
         from ai_models.market_intelligence import MarketIntelligenceEngine
         
         # This would typically fetch real market data
-        return {
+        result = {
             'market_trends': {
                 'interest_rates': {
                     'personal_loans': {'current': 14.5, 'trend': 'stable', 'forecast': 'slight_increase'},
@@ -1332,8 +1358,14 @@ async def get_market_intelligence(current_user: dict = Depends(get_current_user)
                 'Personal loan rates expected to increase slightly',
                 'Digital loan products offering faster approval'
             ],
-            'last_updated': datetime.now(timezone.utc).isoformat()
+            'last_updated': datetime.now(timezone.utc).isoformat(),
+            'cached': False
         }
+        
+        # Cache the result
+        await cache.cache_market_data(result)
+        
+        return result
         
     except Exception as e:
         logger.error(f"Error getting market intelligence: {e}")
@@ -1348,7 +1380,482 @@ async def get_market_intelligence(current_user: dict = Depends(get_current_user)
             'last_updated': datetime.now(timezone.utc).isoformat()
         }
 
-# ==================== SMART ELIGIBILITY FORECASTING ENDPOINTS ====================
+# ==================== COMMUNITY SUPPORT ENDPOINTS ====================
+
+from community_models import *
+from community_service import get_community_service
+from cache_service import get_cache_service
+from fastapi.responses import StreamingResponse
+import asyncio
+import json
+import hashlib
+
+@api_router.get("/community/users/search")
+async def search_users_for_mentions(
+    q: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Search users for @mentions in community"""
+    try:
+        cache = get_cache_service()
+        
+        # Try to get from cache first
+        cached_users = await cache.search_users(q)
+        if cached_users:
+            return {
+                'success': True,
+                'users': cached_users,
+                'cached': True
+            }
+        
+        # If not in cache, search database
+        users_cursor = db.users.find(
+            {
+                "$or": [
+                    {"full_name": {"$regex": q, "$options": "i"}},
+                    {"email": {"$regex": q, "$options": "i"}}
+                ]
+            },
+            {"id": 1, "full_name": 1, "email": 1, "is_verified": 1}
+        ).limit(10)
+        
+        users = []
+        async for user_doc in users_cursor:
+            users.append({
+                'id': user_doc['id'],
+                'full_name': user_doc.get('full_name', ''),
+                'email': user_doc.get('email', ''),
+                'is_verified': user_doc.get('is_verified', False)
+            })
+        
+        # Cache the user list for future searches
+        if users:
+            await cache.cache_user_list(users)
+        
+        return {
+            'success': True,
+            'users': users,
+            'cached': False
+        }
+        
+    except Exception as e:
+        logger.error(f"Error searching users: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/community/channels", response_model=List[ChannelResponse])
+async def get_community_channels(current_user: dict = Depends(get_current_user)):
+    """Get all community channels"""
+    try:
+        service = get_community_service()
+        channels = await service.get_all_channels()
+        return channels
+    except Exception as e:
+        logger.error(f"Error getting channels: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/community/channels", response_model=ChannelResponse)
+async def create_community_channel(
+    request: CreateChannelRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create a new community channel (admin only)"""
+    try:
+        # Check if user is admin
+        if not current_user.get('is_admin', False):
+            raise HTTPException(status_code=403, detail="Admin access required")
+        
+        service = get_community_service()
+        channel = await service.create_channel(request)
+        return channel
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error creating channel: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/community/channels/{channel_id}/messages", response_model=List[MessageResponse])
+async def get_channel_messages(
+    channel_id: str,
+    limit: int = 50,
+    before: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get messages in a channel with caching"""
+    try:
+        cache = get_cache_service()
+        
+        # Try cache first (only for recent messages without pagination)
+        if not before:
+            cached_messages = await cache.get_channel_messages(channel_id)
+            if cached_messages:
+                return cached_messages
+        
+        service = get_community_service()
+        messages = await service.get_channel_messages(
+            channel_id=channel_id,
+            limit=min(limit, 100),  # Cap at 100 messages
+            before=before,
+            current_user_id=current_user['id']
+        )
+        
+        # Cache the messages (only if no pagination)
+        if not before and messages:
+            message_dicts = [msg.dict() for msg in messages]
+            await cache.cache_channel_messages(channel_id, message_dicts)
+        
+        return messages
+    except Exception as e:
+        logger.error(f"Error getting messages: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/community/channels/{channel_id}/messages", response_model=MessageResponse)
+async def send_message(
+    channel_id: str,
+    request: SendMessageRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Send a message to a channel"""
+    try:
+        service = get_community_service()
+        cache = get_cache_service()
+        
+        message = await service.send_message(
+            channel_id=channel_id,
+            user_id=current_user['id'],
+            request=request
+        )
+        
+        # Invalidate channel cache when new message is added
+        await cache.invalidate_channel_cache(channel_id)
+        
+        return message
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error sending message: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/community/messages/{message_id}/thread", response_model=ThreadResponse)
+async def get_message_thread(
+    message_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get a message thread (parent + replies)"""
+    try:
+        service = get_community_service()
+        thread = await service.get_message_thread(
+            message_id=message_id,
+            current_user_id=current_user['id']
+        )
+        if not thread:
+            raise HTTPException(status_code=404, detail="Message not found")
+        return thread
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting thread: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/community/messages/{message_id}/reply", response_model=MessageResponse)
+async def reply_to_message(
+    message_id: str,
+    request: ReplyMessageRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Reply to a message"""
+    try:
+        service = get_community_service()
+        
+        # Get the parent message to find the channel
+        thread = await service.get_message_thread(message_id, current_user['id'])
+        if not thread:
+            raise HTTPException(status_code=404, detail="Message not found")
+        
+        # Send reply
+        reply_request = SendMessageRequest(
+            content=request.content,
+            parent_message_id=message_id,
+            mentions=request.mentions
+        )
+        
+        message = await service.send_message(
+            channel_id=thread.parent_message.channel_id,
+            user_id=current_user['id'],
+            request=reply_request
+        )
+        return message
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error replying to message: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/community/messages/{message_id}/vote", response_model=MessageResponse)
+async def vote_on_message(
+    message_id: str,
+    request: VoteMessageRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Vote on a message (upvote/downvote)"""
+    try:
+        service = get_community_service()
+        message = await service.vote_message(
+            message_id=message_id,
+            user_id=current_user['id'],
+            vote_type=request.vote_type
+        )
+        return message
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error voting on message: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/community/channels/{channel_id}/sse")
+async def community_sse_stream(
+    channel_id: str,
+    token: Optional[str] = None
+):
+    """Server-Sent Events stream for real-time updates"""
+    
+    # Handle authentication for SSE (EventSource doesn't support custom headers)
+    current_user = None
+    try:
+        if token and token != "null":
+            # Verify token from query parameter
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            user_id = payload.get("sub")
+            if user_id:
+                user_doc = await db.users.find_one({"id": user_id})
+                if user_doc:
+                    current_user = user_doc
+        
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+            
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    except Exception as e:
+        logger.error(f"SSE authentication error: {e}")
+        raise HTTPException(status_code=401, detail="Authentication failed")
+    
+    async def event_stream():
+        service = get_community_service()
+        queue = await service.add_sse_connection(channel_id)
+        
+        try:
+            # Send initial connection event
+            initial_event = {
+                "event": "connected",
+                "data": {"channel_id": channel_id, "user_id": current_user['id']},
+                "timestamp": datetime.now(timezone.utc).isoformat()
+            }
+            yield f"data: {json.dumps(initial_event)}\n\n"
+            
+            # Stream events
+            while True:
+                try:
+                    # Wait for event with timeout
+                    event_data = await asyncio.wait_for(queue.get(), timeout=30.0)
+                    yield event_data
+                except asyncio.TimeoutError:
+                    # Send keepalive
+                    keepalive = {
+                        "event": "keepalive",
+                        "data": {},
+                        "timestamp": datetime.now(timezone.utc).isoformat()
+                    }
+                    yield f"data: {json.dumps(keepalive)}\n\n"
+                except Exception as e:
+                    logger.error(f"SSE stream error: {e}")
+                    break
+        
+        except Exception as e:
+            logger.error(f"SSE connection error: {e}")
+        finally:
+            await service.remove_sse_connection(channel_id, queue)
+    
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Cache-Control"
+        }
+    )
+
+# ==================== END COMMUNITY ENDPOINTS ====================
+
+@api_router.get("/loans/browse", response_model=dict)
+async def browse_real_loans(current_user: dict = Depends(get_current_user)):
+    """Browse real loan products from major banks"""
+    try:
+        import json
+        import os
+        
+        # Load scraped loans
+        scraped_loans_path = os.path.join(os.path.dirname(__file__), 'scraped_loans.json')
+        
+        if not os.path.exists(scraped_loans_path):
+            return {
+                'success': False,
+                'error': 'Loan data not available. Please try again later.',
+                'loans': []
+            }
+        
+        with open(scraped_loans_path, 'r', encoding='utf-8') as f:
+            loans = json.load(f)
+        
+        return {
+            'success': True,
+            'loans': loans,
+            'total_loans': len(loans),
+            'banks': list(set(loan['bank_name'] for loan in loans)),
+            'loan_types': list(set(loan['loan_type'] for loan in loans)),
+            'last_updated': loans[0]['scraped_at'] if loans else None
+        }
+        
+    except Exception as e:
+        logger.error(f"Error browsing loans: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'loans': []
+        }
+
+@api_router.post("/loans/ai-analysis", response_model=dict)
+async def get_ai_loan_analysis(
+    request: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get AI analysis and recommendations for real loan products"""
+    try:
+        import json
+        import os
+        from ai_loan_assistant import AILoanAssistant
+        
+        # Load scraped loans
+        scraped_loans_path = os.path.join(os.path.dirname(__file__), 'scraped_loans.json')
+        
+        if not os.path.exists(scraped_loans_path):
+            return {
+                'success': False,
+                'error': 'Loan data not available',
+                'analyses': [],
+                'recommendation': {}
+            }
+        
+        with open(scraped_loans_path, 'r', encoding='utf-8') as f:
+            scraped_loans = json.load(f)
+        
+        # Get user profile
+        user_profile = request.get('user_profile', {})
+        
+        # Add default values if missing
+        user_profile.setdefault('monthly_income', 50000)
+        user_profile.setdefault('monthly_expenses', 25000)
+        user_profile.setdefault('existing_emis', 0)
+        user_profile.setdefault('age', 30)
+        user_profile.setdefault('credit_score', 650)
+        user_profile.setdefault('employment_type', 'salaried')
+        user_profile.setdefault('income_growth_rate', 0.08)
+        user_profile.setdefault('credit_score_trend', 2)
+        
+        # Run AI analysis
+        assistant = AILoanAssistant()
+        analyses, recommendation = assistant.analyze_loans_for_user(user_profile, scraped_loans)
+        
+        # Convert to serializable format
+        serializable_analyses = []
+        for analysis in analyses:
+            serializable_analyses.append({
+                'loan_id': analysis.loan_id,
+                'bank_name': analysis.bank_name,
+                'product_name': analysis.product_name,
+                'loan_type': analysis.loan_type,
+                'eligibility_level': analysis.eligibility_level.value,
+                'eligibility_probability': round(analysis.eligibility_probability, 3),
+                'eligibility_reasons': analysis.eligibility_reasons,
+                'recommendation_score': round(analysis.recommendation_score, 1),
+                'pros': analysis.pros,
+                'cons': analysis.cons,
+                'optimal_timing': analysis.optimal_timing,
+                'timing_reason': analysis.timing_reason,
+                'probability_in_3_months': round(analysis.probability_in_3_months, 3),
+                'probability_in_6_months': round(analysis.probability_in_6_months, 3),
+                'probability_in_12_months': round(analysis.probability_in_12_months, 3),
+                'improvement_suggestions': analysis.improvement_suggestions,
+                'estimated_approval_amount': round(analysis.estimated_approval_amount, 0),
+                'confidence_score': round(analysis.confidence_score, 3)
+            })
+        
+        serializable_recommendation = {
+            'recommended_loans': recommendation.recommended_loans,
+            'avoid_loans': recommendation.avoid_loans,
+            'wait_for_loans': recommendation.wait_for_loans,
+            'overall_strategy': recommendation.overall_strategy,
+            'key_insights': recommendation.key_insights,
+            'next_steps': recommendation.next_steps
+        }
+        
+        return {
+            'success': True,
+            'analyses': serializable_analyses,
+            'recommendation': serializable_recommendation,
+            'total_analyzed': len(analyses),
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+            'user_id': current_user['id']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in AI loan analysis: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'analyses': [],
+            'recommendation': {}
+        }
+
+@api_router.post("/loans/refresh-data", response_model=dict)
+async def refresh_loan_data(current_user: dict = Depends(get_current_user)):
+    """Refresh loan data by running the scraper (admin only)"""
+    try:
+        # Check if user is admin (you can implement proper admin check)
+        if current_user.get('email') != 'admin@credwise.com':
+            raise HTTPException(status_code=403, detail="Admin access required")
+        
+        from loan_scraper import LoanScraper
+        
+        scraper = LoanScraper()
+        loans = scraper.scrape_all_banks()
+        
+        if loans:
+            scraper.save_to_json(loans, 'scraped_loans.json')
+            return {
+                'success': True,
+                'message': f'Successfully refreshed {len(loans)} loan products',
+                'total_loans': len(loans),
+                'timestamp': datetime.now(timezone.utc).isoformat()
+            }
+        else:
+            return {
+                'success': False,
+                'error': 'No loans could be scraped',
+                'total_loans': 0
+            }
+            
+    except Exception as e:
+        logger.error(f"Error refreshing loan data: {e}")
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+# ==================== END REAL LOAN ENDPOINTS ====================
 
 @api_router.post("/ai/eligibility-forecast", response_model=dict)
 async def get_eligibility_forecast(
@@ -1367,6 +1874,26 @@ async def get_eligibility_forecast(
                 'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
                 'fallback_mode': True
             }
+        
+        # Check cache first
+        cache = get_cache_service()
+        import hashlib
+        import json
+        
+        # Create cache key from user profile and request parameters
+        cache_data = {
+            'user_profile': request.user_profile,
+            'loan_types': request.loan_types,
+            'horizons': request.horizons,
+            'user_id': current_user['id']
+        }
+        cache_key = hashlib.md5(json.dumps(cache_data, sort_keys=True).encode()).hexdigest()
+        
+        # Try to get from cache
+        cached_result = await cache.get_ai_prediction(cache_key)
+        if cached_result:
+            cached_result['cached'] = True
+            return cached_result
         
         from ai_models.eligibility_forecasting import eligibility_forecaster, LoanType, ForecastHorizon
         
@@ -1429,13 +1956,19 @@ async def get_eligibility_forecast(
                 'improvement_potential': round(forecast.improvement_potential, 3)
             })
         
-        return {
+        result = {
             'success': True,
             'forecasts': serializable_forecasts,
             'total_forecasts': len(serializable_forecasts),
             'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
-            'user_id': current_user['id']
+            'user_id': current_user['id'],
+            'cached': False
         }
+        
+        # Cache the result
+        await cache.cache_ai_prediction(cache_key, result)
+        
+        return result
         
     except Exception as e:
         logger.error(f"Error in eligibility forecasting: {e}")
@@ -1660,6 +2193,25 @@ async def get_comprehensive_forecasting_analysis(
 ):
     """Get comprehensive forecasting analysis combining all forecasting features"""
     try:
+        # Check cache first
+        cache = get_cache_service()
+        import hashlib
+        import json
+        
+        # Create cache key from user profile and request parameters
+        cache_data = {
+            'user_profile': request.user_profile,
+            'user_id': current_user['id'],
+            'endpoint': 'comprehensive_forecasting'
+        }
+        cache_key = hashlib.md5(json.dumps(cache_data, sort_keys=True).encode()).hexdigest()
+        
+        # Try to get from cache
+        cached_result = await cache.get_ai_prediction(cache_key)
+        if cached_result:
+            cached_result['cached'] = True
+            return cached_result
+        
         from ai_models.eligibility_forecasting import eligibility_forecaster, LoanType, ForecastHorizon
         
         # Add default temporal features
@@ -1726,7 +2278,7 @@ async def get_comprehensive_forecasting_analysis(
         best_opportunities = [f for f in forecasts if f.eligibility_probability > 0.7]
         immediate_actions = [p for p in improvement_paths if p.timeline_months <= 3]
         
-        return {
+        result = {
             'success': True,
             'analysis_type': request.analysis_type,
             'user_profile_summary': {
@@ -1745,8 +2297,14 @@ async def get_comprehensive_forecasting_analysis(
                 'recommended_focus': best_loan_type.value if best_loan_type else 'personal_loan'
             },
             'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
-            'user_id': current_user['id']
+            'user_id': current_user['id'],
+            'cached': False
         }
+        
+        # Cache the result
+        await cache.cache_ai_prediction(cache_key, result)
+        
+        return result
         
     except Exception as e:
         logger.error(f"Error in comprehensive forecasting analysis: {e}")
