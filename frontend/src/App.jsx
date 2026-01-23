@@ -25,6 +25,9 @@ import AdminPanel from "./pages/AdminPanel";
 // v2 Features (F014)
 import LoanRecommendationsPage from "./features/loan-recommendations/LoanRecommendationsPage";
 
+// v2 Features (F015) - AI Financial Assistant
+import AIAssistantPage from "./features/ai-assistant/AIAssistantPage";
+
 // Components
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -162,6 +165,20 @@ function App() {
                   <Navbar />
                   <main className="flex-1">
                     <LoanRecommendationsPage />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* v2 Feature: AI Financial Assistant (F015) */}
+            <Route
+              path="/ai-assistant"
+              element={
+                <ProtectedRoute>
+                  <Navbar />
+                  <main className="flex-1">
+                    <AIAssistantPage />
                   </main>
                   <Footer />
                 </ProtectedRoute>
