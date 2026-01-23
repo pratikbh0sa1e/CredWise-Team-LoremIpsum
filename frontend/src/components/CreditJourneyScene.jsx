@@ -466,7 +466,7 @@ const CreditJourneyScene = ({ className = "" }) => {
     scrollTriggerRef.current = ScrollTrigger.create({
       trigger: ".credit-journey-section",
       start: "top top",
-      end: "bottom bottom",
+      end: "+=500vh", // Reduced from 600vh to 500vh for slightly faster animation
       pin: true,
       scrub: 1,
       anticipatePin: 1,

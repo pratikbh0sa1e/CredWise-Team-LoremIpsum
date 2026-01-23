@@ -10,16 +10,16 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Credit Journey Section Styling - FIXED BACKGROUND */
+/* Credit Journey Section Styling - TRANSPARENT BACKGROUND */
 .credit-journey-section {
   position: relative;
-  background: linear-gradient(
-    135deg,
-    #0f172a 0%,
-    #1e293b 50%,
-    #334155 100%
-  ) !important;
-  min-height: 500vh; /* Ensure proper height for scroll */
+  background: transparent !important; /* Make transparent to hide the gap */
+  height: 100vh; /* Only take up one viewport height */
+}
+
+/* Ensure the sticky content has proper z-index during pin */
+.credit-journey-section .sticky {
+  z-index: 50; /* Only during pin, not affecting other content */
 }
 
 /* 3D Canvas Styling */
