@@ -72,6 +72,7 @@ async def get_session_history(session_id: str) -> List[BaseMessage]:
 async def chat(
     message: str,
     session_id: str,
+    user_id: str = "demo-user-1",
     history: Optional[List[BaseMessage]] = None
 ) -> Dict[str, Any]:
     """Process a chat message with memory."""
@@ -95,8 +96,8 @@ async def chat(
         ai_response = response_messages[-1].content if response_messages else "No response."
         
         # Save to MongoDB
-        await storage.add_message(session_id, "human", message)
-        await storage.add_message(session_id, "ai", ai_response)
+        await storage.add_message(session_id, "human", message, user_id)
+        await storage.add_message(session_id, "ai", ai_response, user_id)
         
         return {"session_id": session_id, "response": ai_response}
         
@@ -108,6 +109,7 @@ async def chat(
 async def stream_chat(
     message: str,
     session_id: str,
+    user_id: str = "demo-user-1",
     history: Optional[List[BaseMessage]] = None
 ):
     """Stream chat with session memory."""
@@ -127,7 +129,7 @@ async def stream_chat(
     
     try:
         # Save user message
-        await storage.add_message(session_id, "human", message)
+        await storage.add_message(session_id, "human", message, user_id)
         
         # Stream response
         full_response = ""
@@ -137,7 +139,7 @@ async def stream_chat(
                 yield {"type": "token", "content": chunk.content, "session_id": session_id}
         
         # Save AI response
-        await storage.add_message(session_id, "ai", full_response)
+        await storage.add_message(session_id, "ai", full_response, user_id)
         
         yield {"type": "end", "session_id": session_id}
         
