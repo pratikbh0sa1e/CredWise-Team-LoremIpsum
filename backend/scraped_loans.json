@@ -1,0 +1,170 @@
+[
+  {
+    "bank_name": "HDFC",
+    "product_name": "HDFC Personal Loan",
+    "loan_type": "personal",
+    "min_amount": 50000,
+    "max_amount": 4000000,
+    "min_rate": 10.75,
+    "max_rate": 21.0,
+    "min_tenure": 12,
+    "max_tenure": 60,
+    "min_income": 25000,
+    "min_age": 21,
+    "max_age": 60,
+    "min_credit_score": 650,
+    "processing_fee": "2.5% of loan amount + GST",
+    "special_features": [
+      "Quick approval",
+      "Minimal documentation",
+      "Flexible repayment"
+    ],
+    "eligibility_criteria": [
+      "Minimum salary ₹25,000",
+      "Age 21-60 years",
+      "Good credit score"
+    ],
+    "url": "https://www.hdfcbank.com/personal/borrow/popular-loans/personal-loan",
+    "scraped_at": "2026-01-23T12:24:41.260017+00:00"
+  },
+  {
+    "bank_name": "ICICI",
+    "product_name": "ICICI Personal Loan",
+    "loan_type": "personal",
+    "min_amount": 50000,
+    "max_amount": 5000000,
+    "min_rate": 10.5,
+    "max_rate": 19.0,
+    "min_tenure": 12,
+    "max_tenure": 72,
+    "min_income": 30000,
+    "min_age": 23,
+    "max_age": 58,
+    "min_credit_score": 700,
+    "processing_fee": "2% of loan amount + GST",
+    "special_features": [
+      "Instant approval",
+      "Pre-approved offers",
+      "No collateral"
+    ],
+    "eligibility_criteria": [
+      "Minimum salary ₹30,000",
+      "Age 23-58 years",
+      "Excellent credit score"
+    ],
+    "url": "https://www.icicibank.com/personal-banking/loans/personal-loan",
+    "scraped_at": "2026-01-23T12:24:47.029203+00:00"
+  },
+  {
+    "bank_name": "ICICI",
+    "product_name": "ICICI Home Loan",
+    "loan_type": "home",
+    "min_amount": 500000,
+    "max_amount": 100000000,
+    "min_rate": 8.4,
+    "max_rate": 9.15,
+    "min_tenure": 60,
+    "max_tenure": 360,
+    "min_income": 50000,
+    "min_age": 23,
+    "max_age": 65,
+    "min_credit_score": 720,
+    "processing_fee": "0.5% of loan amount + GST",
+    "special_features": [
+      "Attractive rates",
+      "Quick approval",
+      "Online application"
+    ],
+    "eligibility_criteria": [
+      "Minimum income ₹50,000",
+      "Age 23-65 years",
+      "Clear property title"
+    ],
+    "url": "https://www.icicibank.com/personal-banking/loans/home-loan",
+    "scraped_at": "2026-01-23T12:24:47.654821+00:00"
+  },
+  {
+    "bank_name": "SBI",
+    "product_name": "SBI Personal Loan",
+    "loan_type": "personal",
+    "min_amount": 25000,
+    "max_amount": 2000000,
+    "min_rate": 11.15,
+    "max_rate": 15.4,
+    "min_tenure": 12,
+    "max_tenure": 60,
+    "min_income": 20000,
+    "min_age": 21,
+    "max_age": 58,
+    "min_credit_score": 650,
+    "processing_fee": "1.5% of loan amount + GST",
+    "special_features": [
+      "Government bank trust",
+      "Competitive rates",
+      "Wide branch network"
+    ],
+    "eligibility_criteria": [
+      "Minimum salary ₹20,000",
+      "Age 21-58 years",
+      "Stable employment"
+    ],
+    "url": "https://sbi.co.in/web/personal-banking/loans/personal-loans",
+    "scraped_at": "2026-01-23T12:24:54.057319+00:00"
+  },
+  {
+    "bank_name": "Axis",
+    "product_name": "Axis Personal Loan",
+    "loan_type": "personal",
+    "min_amount": 50000,
+    "max_amount": 3500000,
+    "min_rate": 10.49,
+    "max_rate": 22.0,
+    "min_tenure": 12,
+    "max_tenure": 60,
+    "min_income": 25000,
+    "min_age": 21,
+    "max_age": 60,
+    "min_credit_score": 675,
+    "processing_fee": "2% of loan amount + GST",
+    "special_features": [
+      "Digital process",
+      "Quick disbursal",
+      "Flexible EMI options"
+    ],
+    "eligibility_criteria": [
+      "Minimum salary ₹25,000",
+      "Age 21-60 years",
+      "Good credit history"
+    ],
+    "url": "https://www.axisbank.com/retail/loans/personal-loan",
+    "scraped_at": "2026-01-23T12:25:01.350696+00:00"
+  },
+  {
+    "bank_name": "Axis",
+    "product_name": "Axis Home Loan",
+    "loan_type": "home",
+    "min_amount": 500000,
+    "max_amount": 75000000,
+    "min_rate": 8.75,
+    "max_rate": 9.65,
+    "min_tenure": 60,
+    "max_tenure": 360,
+    "min_income": 45000,
+    "min_age": 21,
+    "max_age": 65,
+    "min_credit_score": 700,
+    "processing_fee": "0.5% of loan amount + GST",
+    "special_features": [
+      "Digital experience",
+      "Fast processing",
+      "Flexible options"
+    ],
+    "eligibility_criteria": [
+      "Minimum income ₹45,000",
+      "Age 21-65 years",
+      "Property valuation"
+    ],
+    "url": "https://www.axisbank.com/retail/loans/home-loan",
+    "scraped_at": "2026-01-23T12:25:02.375341+00:00"
+  }
+]

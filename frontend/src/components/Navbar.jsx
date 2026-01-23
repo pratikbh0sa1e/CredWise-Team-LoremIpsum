@@ -10,6 +10,8 @@ import {
   TrendingUp,
   BarChart3,
   GitCompare,
+  Building2,
+  MessageSquare,
   LogOut,
   Settings,
 } from "lucide-react";
@@ -41,6 +43,18 @@ const navigation = [
     shortName: "Forecast",
     href: "/smart-forecasting",
     icon: TrendingUp,
+  },
+  {
+    name: "Real Loan Browser",
+    shortName: "Real Loans",
+    href: "/real-loan-browser",
+    icon: Building2,
+  },
+  {
+    name: "Community Support",
+    shortName: "Community",
+    href: "/community-support",
+    icon: MessageSquare,
   },
   {
     name: "What-If Simulator",
