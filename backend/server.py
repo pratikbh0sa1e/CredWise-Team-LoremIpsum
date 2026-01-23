@@ -2588,94 +2588,28 @@ async def get_ai_credit_card_analysis(
             'success': True,
             'analyses': serializable_analyses,
             'recommendation': serializable_recommendation,
-            'total_analyzed': len(analyses),
-            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
-            'user_id': current_user['id']
+            'total_cards_analyzed': len(analyses),
+            'timestamp': datetime.now().isoformat()
         }
         
     except Exception as e:
-        logger.error(f"Error in AI credit card analysis: {e}")
+        logger.error(f"Error in AI credit card analysis: {str(e)}")
         return {
             'success': False,
             'error': str(e),
             'analyses': [],
-            'recommendation': {}
+            'recommendation': None
         }
 
-@api_router.post("/credit-cards/refresh-data", response_model=dict)
-async def refresh_credit_card_data(current_user: dict = Depends(get_current_user)):
-    """Refresh credit card data by running the scraper (admin only)"""
-    try:
-        # Check if user is admin (you can implement proper admin check)
-        if current_user.get('email') != 'admin@credwise.com':
-            raise HTTPException(status_code=403, detail="Admin access required")
-        
-        from credit_card_scraper import CreditCardScraper
-        
-        # Run scraper
-        scraper = CreditCardScraper()
-        cards = scraper.scrape_all_banks()
-        
-        # Save to file
-        filepath = scraper.save_to_file()
-        
-        if cards:
-            return {
-                'success': True,
-                'message': f'Successfully refreshed {len(cards)} credit card products',
-                'total_cards': len(cards),
-                'banks_covered': len(set(card['bank_name'] for card in cards)),
-                'timestamp': datetime.now(timezone.utc).isoformat()
-            }
-        else:
-            return {
-                'success': False,
-                'error': 'No credit cards could be scraped',
-                'total_cards': 0
-            }
-            
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error refreshing credit card data: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to refresh credit card data: {str(e)}")
-
-# ==================== APP CONFIGURATION ====================
-
-app.include_router(api_router)
-
-# CORS configuration
-cors_origins = [origin.strip() for origin in os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001').split(',')]
-print(f"🌐 CORS Origins loaded: {cors_origins}")
-print(f"🔧 CORS_ORIGINS env var: {os.environ.get('CORS_ORIGINS', 'NOT SET')}")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=cors_origins,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
-)
-
-# ==================== V2 FEATURE INTEGRATION ====================
-# Integrate v2 routers (isolated features, does not modify CORE logic)
-try:
-    from api.v2_integration import integrate_v2_routers
-    integrate_v2_routers(app)
-except ImportError as e:
-    print(f"⏸️ v2 features not available: {e}")
-except Exception as e:
-    print(f"⚠️ v2 integration error: {e}")
-)
 
 # ==================== SERVER STARTUP ====================
 
 if __name__ == "__main__":
     import uvicorn
-    
+
     port = int(os.environ.get("PORT", 8000))
     host = os.environ.get("HOST", "127.0.0.1")
-    
+
     print(f"🚀 Starting CredWise API server on {host}:{port}")
     print(f"📊 Database: {'Connected' if DATABASE_AVAILABLE else 'File-based fallback'}")
     print(f"🤖 AI Models: {'Loaded' if AI_MODELS_AVAILABLE else 'Basic mode'}")
