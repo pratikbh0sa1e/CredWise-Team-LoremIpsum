@@ -143,3 +143,5 @@ backend/credit_scores.json
 main.py
 pyproject.toml
 uv.lock
+
+RULES
