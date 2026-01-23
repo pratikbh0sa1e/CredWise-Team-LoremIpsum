@@ -36,16 +36,23 @@ print("=" * 50)
 
 # Import AI models
 try:
+    import sys
+    import os
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    
     from ai_models.credit_scoring_model import credit_model, initialize_credit_model
     from ai_models.recommendation_engine import recommendation_engine
     from ai_models.fraud_detection import fraud_detector
     from ai_models.market_intelligence import market_intelligence
+    from ai_models.eligibility_forecasting import eligibility_forecaster, initialize_eligibility_forecaster
     AI_MODELS_AVAILABLE = True
     if IS_PRODUCTION:
         print("SUCCESS: AI models initialized successfully")
 except ImportError as e:
     AI_MODELS_AVAILABLE = False
     print(f"WARNING: AI models not available - running in basic mode: {e}")
+    print(f"Current working directory: {os.getcwd()}")
+    print(f"Python path: {sys.path}")
 
 # Database setup with production handling
 try:
@@ -67,6 +74,25 @@ async def lifespan(app: FastAPI):
     logger.info("CredWise API starting up...")
     logger.info(f"Database: {'Available' if DATABASE_AVAILABLE else 'In-memory fallback'}")
     logger.info(f"AI Models: {'Available' if AI_MODELS_AVAILABLE else 'Basic mode'}")
+    
+    # Initialize cache service
+    from cache_service import init_cache_service
+    init_cache_service()
+    logger.info("Cache service initialized")
+    
+    # Initialize community service
+    if DATABASE_AVAILABLE:
+        from community_service import CommunityService
+        global community_service
+        community_service = CommunityService(db)
+        
+        # Initialize default channels
+        await community_service.initialize_default_channels()
+        logger.info("Community service initialized with default channels")
+        
+        # Set global service instance
+        import community_service as cs
+        cs.community_service = community_service
     
     # Initialize demo users in database if available
     if DATABASE_AVAILABLE:
@@ -114,9 +140,16 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
 if AI_MODELS_AVAILABLE:
     try:
         initialize_credit_model()
-        print("SUCCESS: AI models initialized successfully")
+        print("SUCCESS: Credit scoring model initialized")
+        
+        # Initialize forecasting models
+        initialize_eligibility_forecaster()
+        print("SUCCESS: Eligibility forecasting model initialized")
+        
+        print("SUCCESS: All AI models initialized successfully")
     except Exception as e:
         print(f"WARNING: Could not initialize AI models: {e}")
+        AI_MODELS_AVAILABLE = False
 
 # In-memory storage for demo (fallback when database is not available)
 users_db = {}
@@ -379,6 +412,31 @@ class UserProfileUpdate(BaseModel):
     monthly_expenses: Optional[float] = Field(None, ge=0)
     existing_emis: Optional[float] = Field(None, ge=0)
     employment_type: Optional[str] = Field(None, pattern="^(salaried|self_employed|business_owner|freelancer|student|retired)$")
+
+# ==================== FORECASTING MODELS ====================
+
+class EligibilityForecastRequest(BaseModel):
+    user_profile: Dict
+    loan_types: Optional[List[str]] = Field(default=None, description="List of loan types: personal_loan, home_loan, education_loan, business_loan, car_loan")
+    horizons: Optional[List[int]] = Field(default=None, description="Forecast horizons in months: 1, 3, 6, 12")
+
+class OptimalTimingRequest(BaseModel):
+    user_profile: Dict
+    loan_types: Optional[List[str]] = Field(default=None, description="List of loan types to analyze")
+
+class ImprovementPathRequest(BaseModel):
+    user_profile: Dict
+    target_loan_type: str = Field(..., description="Target loan type: personal_loan, home_loan, education_loan, business_loan, car_loan")
+    target_horizon: int = Field(default=6, ge=1, le=12, description="Target timeline in months")
+
+class WhatIfScenarioRequest(BaseModel):
+    user_profile: Dict
+    scenarios: List[Dict] = Field(..., description="List of scenarios with name and changes")
+
+class ForecastingAnalysisRequest(BaseModel):
+    user_profile: Dict
+    analysis_type: str = Field(..., pattern="^(comprehensive|quick|targeted)$")
+    focus_areas: Optional[List[str]] = Field(default=None, description="Specific areas to focus on")
 
 # ==================== AUTHENTICATION FUNCTIONS ====================
 
@@ -967,7 +1025,6 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
             }
         }
         
-        # Store credit score in persistent storage
         if DATABASE_AVAILABLE:
             try:
                 await db.credit_scores.insert_one(credit_entry)
@@ -1469,10 +1526,17 @@ async def get_loan_product_recommendations(request_data: dict, current_user: dic
 async def get_market_intelligence(current_user: dict = Depends(get_current_user)):
     """Get AI-powered market intelligence"""
     try:
+        # Check cache first
+        cache = get_cache_service()
+        cached_data = await cache.get_market_data()
+        if cached_data:
+            cached_data['cached'] = True
+            return cached_data
+        
         from ai_models.market_intelligence import MarketIntelligenceEngine
         
         # This would typically fetch real market data
-        return {
+        result = {
             'market_trends': {
                 'interest_rates': {
                     'personal_loans': {'current': 14.5, 'trend': 'stable', 'forecast': 'slight_increase'},
@@ -1490,8 +1554,14 @@ async def get_market_intelligence(current_user: dict = Depends(get_current_user)
                 'Personal loan rates expected to increase slightly',
                 'Digital loan products offering faster approval'
             ],
-            'last_updated': datetime.now(timezone.utc).isoformat()
+            'last_updated': datetime.now(timezone.utc).isoformat(),
+            'cached': False
         }
+        
+        # Cache the result
+        await cache.cache_market_data(result)
+        
+        return result
         
     except Exception as e:
         logger.error(f"Error getting market intelligence: {e}")
@@ -2390,6 +2460,185 @@ async def health_check():
         "database": "connected" if DATABASE_AVAILABLE else "fallback",
         "ai_models": "loaded" if AI_MODELS_AVAILABLE else "basic_mode"
     }
+
+# ================================
+# CREDIT CARD ENDPOINTS
+# ================================
+
+@api_router.get("/credit-cards/browse", response_model=dict)
+async def browse_credit_cards(current_user: dict = Depends(get_current_user)):
+    """Browse real credit card products"""
+    try:
+        import json
+        import os
+        
+        # Load scraped credit cards
+        scraped_cards_path = os.path.join(os.path.dirname(__file__), 'scraped_credit_cards.json')
+        
+        if not os.path.exists(scraped_cards_path):
+            return {
+                'success': False,
+                'error': 'Credit card data not available',
+                'cards': [],
+                'total_cards': 0
+            }
+        
+        with open(scraped_cards_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        cards = data.get('cards', [])
+        
+        logger.info(f"Loaded {len(cards)} credit cards for user {current_user['id']}")
+        
+        return {
+            'success': True,
+            'cards': cards,
+            'total_cards': len(cards),
+            'banks_covered': data.get('banks_covered', []),
+            'card_types': data.get('card_types', []),
+            'scraped_at': data.get('scraped_at')
+        }
+        
+    except Exception as e:
+        logger.error(f"Error loading credit cards: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'cards': [],
+            'total_cards': 0
+        }
+
+@api_router.post("/credit-cards/ai-analysis", response_model=dict)
+async def get_ai_credit_card_analysis(
+    request: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get AI analysis and recommendations for credit cards"""
+    try:
+        import json
+        import os
+        from ai_credit_card_assistant import AICreditCardAssistant
+        
+        # Load scraped credit cards
+        scraped_cards_path = os.path.join(os.path.dirname(__file__), 'scraped_credit_cards.json')
+        
+        if not os.path.exists(scraped_cards_path):
+            return {
+                'success': False,
+                'error': 'Credit card data not available',
+                'analyses': [],
+                'recommendation': {}
+            }
+        
+        with open(scraped_cards_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        cards = data.get('cards', [])
+        
+        # Get user profile
+        user_profile = request.get('user_profile', {})
+        
+        # Add default values if missing
+        user_profile.setdefault('monthly_income', 50000)
+        user_profile.setdefault('monthly_expenses', 25000)
+        user_profile.setdefault('existing_emis', 0)
+        user_profile.setdefault('age', 30)
+        user_profile.setdefault('credit_score', 650)
+        user_profile.setdefault('employment_type', 'salaried')
+        user_profile.setdefault('existing_cards', 0)
+        
+        # Run AI analysis
+        assistant = AICreditCardAssistant()
+        analyses, recommendation = assistant.analyze_cards_for_user(user_profile, cards)
+        
+        # Convert to serializable format
+        serializable_analyses = []
+        for analysis in analyses:
+            serializable_analyses.append({
+                'card_id': analysis.card_id,
+                'bank_name': analysis.bank_name,
+                'card_name': analysis.card_name,
+                'card_type': analysis.card_type,
+                'eligibility_level': analysis.eligibility_level.value,
+                'eligibility_probability': round(analysis.eligibility_probability, 3),
+                'eligibility_reasons': analysis.eligibility_reasons,
+                'recommendation_score': round(analysis.recommendation_score, 1),
+                'pros': analysis.pros,
+                'cons': analysis.cons,
+                'optimal_timing': analysis.optimal_timing,
+                'timing_reason': analysis.timing_reason,
+                'estimated_credit_limit': analysis.estimated_credit_limit,
+                'annual_value': round(analysis.annual_value, 0),
+                'confidence_score': round(analysis.confidence_score, 3),
+                'spending_match_score': round(analysis.spending_match_score, 3)
+            })
+        
+        serializable_recommendation = {
+            'top_recommended': recommendation.top_recommended,
+            'avoid_cards': recommendation.avoid_cards,
+            'budget_friendly': recommendation.budget_friendly,
+            'premium_options': recommendation.premium_options,
+            'overall_strategy': recommendation.overall_strategy,
+            'key_insights': recommendation.key_insights,
+            'next_steps': recommendation.next_steps,
+            'spending_optimization': recommendation.spending_optimization
+        }
+        
+        return {
+            'success': True,
+            'analyses': serializable_analyses,
+            'recommendation': serializable_recommendation,
+            'total_analyzed': len(analyses),
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+            'user_id': current_user['id']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in AI credit card analysis: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'analyses': [],
+            'recommendation': {}
+        }
+
+@api_router.post("/credit-cards/refresh-data", response_model=dict)
+async def refresh_credit_card_data(current_user: dict = Depends(get_current_user)):
+    """Refresh credit card data by running the scraper (admin only)"""
+    try:
+        # Check if user is admin (you can implement proper admin check)
+        if current_user.get('email') != 'admin@credwise.com':
+            raise HTTPException(status_code=403, detail="Admin access required")
+        
+        from credit_card_scraper import CreditCardScraper
+        
+        # Run scraper
+        scraper = CreditCardScraper()
+        cards = scraper.scrape_all_banks()
+        
+        # Save to file
+        filepath = scraper.save_to_file()
+        
+        if cards:
+            return {
+                'success': True,
+                'message': f'Successfully refreshed {len(cards)} credit card products',
+                'total_cards': len(cards),
+                'banks_covered': len(set(card['bank_name'] for card in cards)),
+                'timestamp': datetime.now(timezone.utc).isoformat()
+            }
+        else:
+            return {
+                'success': False,
+                'error': 'No credit cards could be scraped',
+                'total_cards': 0
+            }
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error refreshing credit card data: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to refresh credit card data: {str(e)}")
 
 # ==================== APP CONFIGURATION ====================
 

@@ -2,7 +2,11 @@ import axios from "axios";
 import { MockApiService, USE_MOCK_DATA } from "./mockData";
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:8001/api";
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api";
+
+console.log("🔧 API Configuration Debug:");
+console.log("   VITE_API_URL:", import.meta.env.VITE_API_URL);
+console.log("   API_BASE_URL:", API_BASE_URL);
 
 const api = axios.create({
   baseURL: API_BASE_URL,
