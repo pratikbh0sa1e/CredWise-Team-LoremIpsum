@@ -67,7 +67,7 @@ async def chat(request: ChatRequest):
             logger.info(f"Added RAG context ({rag_result.get('chunk_count')} chunks)")
         
         # Get response from agent
-        result = await agent_chat(full_message, session_id)
+        result = await agent_chat(full_message, session_id, user_id="demo-user-1")
         
         return ChatResponse(
             success=True,
@@ -105,7 +105,7 @@ async def chat_stream(request: ChatRequest):
             yield f"data: {json.dumps({'type': 'session', 'session_id': session_id})}\n\n"
             
             # Stream response
-            async for chunk in stream_chat(full_message, session_id):
+            async for chunk in stream_chat(full_message, session_id, user_id="demo-user-1"):
                 if chunk.get("type") == "token":
                     yield f"data: {json.dumps({'type': 'token', 'content': chunk.get('content')})}\n\n"
                 elif chunk.get("type") == "end":
@@ -125,6 +125,87 @@ async def chat_stream(request: ChatRequest):
             "Connection": "keep-alive"
         }
     )
+
+
+@router.get("/session/{session_id}")
+async def get_session_history(session_id: str):
+    """
+    Get session history for a given session ID.
+    Used for persisting chat across page refresh.
+    """
+    from .storage import storage
+    
+    try:
+        session = await storage.get_session(session_id)
+        
+        if not session:
+            return {
+                "success": True,
+                "session_id": session_id,
+                "messages": [],
+                "found": False
+            }
+        
+        # Convert messages to frontend format
+        messages = []
+        for msg in session.get("messages", []):
+            messages.append({
+                "role": msg.get("role"),
+                "content": msg.get("content"),
+                "timestamp": msg.get("timestamp", "").isoformat() if hasattr(msg.get("timestamp", ""), "isoformat") else msg.get("timestamp", "")
+            })
+        
+        return {
+            "success": True,
+            "session_id": session_id,
+            "messages": messages,
+            "found": True
+        }
+        
+    except Exception as e:
+        logger.error(f"Get session error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/sessions")
+async def list_user_sessions(user_id: Optional[str] = Query("demo-user-1")):
+    """
+    Get all chat sessions for a user.
+    Returns sessions sorted by most recent.
+    """
+    from .storage import storage
+    
+    try:
+        sessions = await storage.get_user_sessions(user_id)
+        return {
+            "success": True,
+            "sessions": sessions,
+            "count": len(sessions)
+        }
+    except Exception as e:
+        logger.error(f"List sessions error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/session/{session_id}")
+async def delete_session(
+    session_id: str,
+    user_id: Optional[str] = Query("demo-user-1")
+):
+    """
+    Delete a chat session.
+    """
+    from .storage import storage
+    
+    try:
+        deleted = await storage.delete_session(session_id, user_id)
+        return {
+            "success": deleted,
+            "message": "Session deleted" if deleted else "Session not found"
+        }
+    except Exception as e:
+        logger.error(f"Delete session error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/upload")
