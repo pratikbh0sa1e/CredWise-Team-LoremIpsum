@@ -25,6 +25,7 @@ import useStore from "../store/useStore";
 import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
 import debug from "../lib/debug";
+import CreditScoreSimulator from "../components/CreditScoreSimulator";
 import {
   LineChart,
   Line,
@@ -195,6 +196,10 @@ export default function CreditTracker() {
       if (profile) {
         const response = await apiEndpoints.getCreditScore(profile.id);
         if (response.data && response.data.length > 0) {
+          debug.log(
+            "CreditTracker: Received credit score data:",
+            response.data,
+          );
           setCreditHistory(response.data);
           const latest = response.data[response.data.length - 1];
           setCurrentScore(latest.score);
@@ -205,6 +210,7 @@ export default function CreditTracker() {
       debug.error("Error loading credit data:", error);
       // Use mock data for demo
       const mockData = generateMockCreditHistory();
+      debug.log("CreditTracker: Using mock credit data:", mockData);
       setCreditHistory(mockData);
       setCurrentScore(mockData[mockData.length - 1].score);
       setScoreFactors(mockData[mockData.length - 1].factors);
@@ -406,6 +412,7 @@ export default function CreditTracker() {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {debug.log("CreditTracker: Chart data:", creditHistory)}
               <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={creditHistory}>
                   <CartesianGrid strokeDasharray="3 3" />
@@ -561,6 +568,31 @@ export default function CreditTracker() {
                 </div>
               ))}
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Credit Score Simulation */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle className="flex items-center space-x-2">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              <span>Credit Score Simulation</span>
+            </CardTitle>
+            <CardDescription>
+              See how your monthly financial behavior affects your credit score
+              over time
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CreditScoreSimulator
+              userProfile={userProfile}
+              currentScore={currentScore}
+              onScoreUpdate={(newScore) => {
+                setCurrentScore(newScore);
+                // Reload credit data to show updated history
+                loadCreditData();
+              }}
+            />
           </CardContent>
         </Card>
 
