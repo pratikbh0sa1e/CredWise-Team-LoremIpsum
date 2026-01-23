@@ -2765,6 +2765,185 @@ async def health_check():
         "ai_models": "loaded" if AI_MODELS_AVAILABLE else "basic_mode"
     }
 
+# ================================
+# CREDIT CARD ENDPOINTS
+# ================================
+
+@api_router.get("/credit-cards/browse", response_model=dict)
+async def browse_credit_cards(current_user: dict = Depends(get_current_user)):
+    """Browse real credit card products"""
+    try:
+        import json
+        import os
+        
+        # Load scraped credit cards
+        scraped_cards_path = os.path.join(os.path.dirname(__file__), 'scraped_credit_cards.json')
+        
+        if not os.path.exists(scraped_cards_path):
+            return {
+                'success': False,
+                'error': 'Credit card data not available',
+                'cards': [],
+                'total_cards': 0
+            }
+        
+        with open(scraped_cards_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        cards = data.get('cards', [])
+        
+        logger.info(f"Loaded {len(cards)} credit cards for user {current_user['id']}")
+        
+        return {
+            'success': True,
+            'cards': cards,
+            'total_cards': len(cards),
+            'banks_covered': data.get('banks_covered', []),
+            'card_types': data.get('card_types', []),
+            'scraped_at': data.get('scraped_at')
+        }
+        
+    except Exception as e:
+        logger.error(f"Error loading credit cards: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'cards': [],
+            'total_cards': 0
+        }
+
+@api_router.post("/credit-cards/ai-analysis", response_model=dict)
+async def get_ai_credit_card_analysis(
+    request: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """Get AI analysis and recommendations for credit cards"""
+    try:
+        import json
+        import os
+        from ai_credit_card_assistant import AICreditCardAssistant
+        
+        # Load scraped credit cards
+        scraped_cards_path = os.path.join(os.path.dirname(__file__), 'scraped_credit_cards.json')
+        
+        if not os.path.exists(scraped_cards_path):
+            return {
+                'success': False,
+                'error': 'Credit card data not available',
+                'analyses': [],
+                'recommendation': {}
+            }
+        
+        with open(scraped_cards_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        cards = data.get('cards', [])
+        
+        # Get user profile
+        user_profile = request.get('user_profile', {})
+        
+        # Add default values if missing
+        user_profile.setdefault('monthly_income', 50000)
+        user_profile.setdefault('monthly_expenses', 25000)
+        user_profile.setdefault('existing_emis', 0)
+        user_profile.setdefault('age', 30)
+        user_profile.setdefault('credit_score', 650)
+        user_profile.setdefault('employment_type', 'salaried')
+        user_profile.setdefault('existing_cards', 0)
+        
+        # Run AI analysis
+        assistant = AICreditCardAssistant()
+        analyses, recommendation = assistant.analyze_cards_for_user(user_profile, cards)
+        
+        # Convert to serializable format
+        serializable_analyses = []
+        for analysis in analyses:
+            serializable_analyses.append({
+                'card_id': analysis.card_id,
+                'bank_name': analysis.bank_name,
+                'card_name': analysis.card_name,
+                'card_type': analysis.card_type,
+                'eligibility_level': analysis.eligibility_level.value,
+                'eligibility_probability': round(analysis.eligibility_probability, 3),
+                'eligibility_reasons': analysis.eligibility_reasons,
+                'recommendation_score': round(analysis.recommendation_score, 1),
+                'pros': analysis.pros,
+                'cons': analysis.cons,
+                'optimal_timing': analysis.optimal_timing,
+                'timing_reason': analysis.timing_reason,
+                'estimated_credit_limit': analysis.estimated_credit_limit,
+                'annual_value': round(analysis.annual_value, 0),
+                'confidence_score': round(analysis.confidence_score, 3),
+                'spending_match_score': round(analysis.spending_match_score, 3)
+            })
+        
+        serializable_recommendation = {
+            'top_recommended': recommendation.top_recommended,
+            'avoid_cards': recommendation.avoid_cards,
+            'budget_friendly': recommendation.budget_friendly,
+            'premium_options': recommendation.premium_options,
+            'overall_strategy': recommendation.overall_strategy,
+            'key_insights': recommendation.key_insights,
+            'next_steps': recommendation.next_steps,
+            'spending_optimization': recommendation.spending_optimization
+        }
+        
+        return {
+            'success': True,
+            'analyses': serializable_analyses,
+            'recommendation': serializable_recommendation,
+            'total_analyzed': len(analyses),
+            'analysis_timestamp': datetime.now(timezone.utc).isoformat(),
+            'user_id': current_user['id']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in AI credit card analysis: {e}")
+        return {
+            'success': False,
+            'error': str(e),
+            'analyses': [],
+            'recommendation': {}
+        }
+
+@api_router.post("/credit-cards/refresh-data", response_model=dict)
+async def refresh_credit_card_data(current_user: dict = Depends(get_current_user)):
+    """Refresh credit card data by running the scraper (admin only)"""
+    try:
+        # Check if user is admin (you can implement proper admin check)
+        if current_user.get('email') != 'admin@credwise.com':
+            raise HTTPException(status_code=403, detail="Admin access required")
+        
+        from credit_card_scraper import CreditCardScraper
+        
+        # Run scraper
+        scraper = CreditCardScraper()
+        cards = scraper.scrape_all_banks()
+        
+        # Save to file
+        filepath = scraper.save_to_file()
+        
+        if cards:
+            return {
+                'success': True,
+                'message': f'Successfully refreshed {len(cards)} credit card products',
+                'total_cards': len(cards),
+                'banks_covered': len(set(card['bank_name'] for card in cards)),
+                'timestamp': datetime.now(timezone.utc).isoformat()
+            }
+        else:
+            return {
+                'success': False,
+                'error': 'No credit cards could be scraped',
+                'total_cards': 0
+            }
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error refreshing credit card data: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to refresh credit card data: {str(e)}")
+
 # ==================== APP CONFIGURATION ====================
 
 app.include_router(api_router)
