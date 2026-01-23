@@ -11,6 +11,7 @@ import {
   BarChart3,
   GitCompare,
   Building2,
+  CreditCard,
   MessageSquare,
   LogOut,
   Settings,
@@ -49,6 +50,12 @@ const navigation = [
     shortName: "Real Loans",
     href: "/real-loan-browser",
     icon: Building2,
+  },
+  {
+    name: "Credit Card Finder",
+    shortName: "Credit Cards",
+    href: "/credit-card-browser",
+    icon: CreditCard,
   },
   {
     name: "Community Support",
