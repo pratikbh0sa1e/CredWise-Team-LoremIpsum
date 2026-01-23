@@ -39,23 +39,30 @@ class AIStorage:
     
     # ==================== SESSION MANAGEMENT ====================
     
-    async def save_session(self, session_id: str, user_id: str = None) -> str:
+    async def save_session(self, session_id: str, user_id: str = None, title: str = None) -> str:
         """Create or update a session in ai_assistant_sessions."""
         await self.initialize()
         
+        update_doc = {
+            "$set": {
+                "session_id": session_id,
+                "user_id": user_id,
+                "updated_at": datetime.now(timezone.utc)
+            },
+            "$setOnInsert": {
+                "created_at": datetime.now(timezone.utc),
+                "messages": [],
+                "title": title or "New Conversation"
+            }
+        }
+        
+        # Update title if provided (for existing sessions)
+        if title:
+            update_doc["$set"]["title"] = title
+        
         await self.db.ai_assistant_sessions.update_one(
             {"session_id": session_id},
-            {
-                "$set": {
-                    "session_id": session_id,
-                    "user_id": user_id,
-                    "updated_at": datetime.now(timezone.utc)
-                },
-                "$setOnInsert": {
-                    "created_at": datetime.now(timezone.utc),
-                    "messages": []
-                }
-            },
+            update_doc,
             upsert=True
         )
         return session_id
@@ -68,12 +75,63 @@ class AIStorage:
             {"_id": 0}
         )
     
-    async def add_message(self, session_id: str, role: str, content: str) -> bool:
+    async def get_user_sessions(self, user_id: str, limit: int = 50) -> List[Dict]:
+        """Get all sessions for a user, sorted by most recent."""
+        await self.initialize()
+        
+        cursor = self.db.ai_assistant_sessions.find(
+            {"user_id": user_id},
+            {
+                "_id": 0,
+                "session_id": 1,
+                "title": 1,
+                "created_at": 1,
+                "updated_at": 1,
+                "messages": {"$slice": -1}  # Only last message for preview
+            }
+        ).sort("updated_at", -1).limit(limit)
+        
+        sessions = await cursor.to_list(length=limit)
+        
+        # Format for frontend
+        result = []
+        for s in sessions:
+            result.append({
+                "session_id": s.get("session_id"),
+                "title": s.get("title", "Untitled"),
+                "created_at": s.get("created_at").isoformat() if s.get("created_at") else None,
+                "updated_at": s.get("updated_at").isoformat() if s.get("updated_at") else None,
+                "preview": s.get("messages", [{}])[0].get("content", "")[:50] if s.get("messages") else ""
+            })
+        return result
+    
+    async def delete_session(self, session_id: str, user_id: str = None) -> bool:
+        """Delete a session."""
+        await self.initialize()
+        
+        query = {"session_id": session_id}
+        if user_id:
+            query["user_id"] = user_id  # Ensure user owns the session
+        
+        result = await self.db.ai_assistant_sessions.delete_one(query)
+        return result.deleted_count > 0
+    
+    async def update_session_title(self, session_id: str, title: str) -> bool:
+        """Update session title."""
+        await self.initialize()
+        
+        result = await self.db.ai_assistant_sessions.update_one(
+            {"session_id": session_id},
+            {"$set": {"title": title}}
+        )
+        return result.modified_count > 0
+    
+    async def add_message(self, session_id: str, role: str, content: str, user_id: str = None) -> bool:
         """Add a message to session history."""
         await self.initialize()
         
-        # Ensure session exists first
-        await self.save_session(session_id)
+        # Ensure session exists first with user_id
+        await self.save_session(session_id, user_id)
         
         message = {
             "role": role,
@@ -81,12 +139,23 @@ class AIStorage:
             "timestamp": datetime.now(timezone.utc).isoformat()
         }
         
+        # Get current session to check if this is the first message
+        session = await self.get_session(session_id)
+        is_first_message = not session or len(session.get("messages", [])) == 0
+        
+        update_doc = {
+            "$push": {"messages": message},
+            "$set": {"updated_at": datetime.now(timezone.utc)}
+        }
+        
+        # Auto-generate title from first user message
+        if is_first_message and role == "human":
+            title = content[:50] + ("..." if len(content) > 50 else "")
+            update_doc["$set"]["title"] = title
+        
         result = await self.db.ai_assistant_sessions.update_one(
             {"session_id": session_id},
-            {
-                "$push": {"messages": message},
-                "$set": {"updated_at": datetime.now(timezone.utc)}
-            }
+            update_doc
         )
         return result.modified_count > 0
     
