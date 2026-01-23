@@ -507,7 +507,7 @@ export default function LandingPage() {
             <div
               className="story-text"
               style={{
-                position: "fixed",
+                position: "absolute",
                 inset: 0,
                 pointerEvents: "none",
               }}
@@ -613,7 +613,7 @@ export default function LandingPage() {
             <div
               className="finance-symbol-layer"
               style={{
-                position: "fixed",
+                position: "absolute",
                 inset: 0,
                 pointerEvents: "none",
                 zIndex: 40, // BELOW text (100), ABOVE canvas (2)
@@ -623,7 +623,7 @@ export default function LandingPage() {
               <span
                 className="symbol symbol-step1-topleft"
                 style={{
-                  position: "fixed",
+                  position: "absolute",
                   left: "6vw", // TOP-LEFT CORNER: 4-8vw
                   top: "8vh", // TOP-LEFT CORNER: 6-12vh
                   transformOrigin: "left top",
@@ -642,7 +642,7 @@ export default function LandingPage() {
               <span
                 className="symbol symbol-step2-topright"
                 style={{
-                  position: "fixed",
+                  position: "absolute",
                   right: "7vw", // TOP-RIGHT CORNER: 4-8vw
                   top: "10vh", // TOP-RIGHT CORNER: 6-12vh
                   transformOrigin: "right top",
@@ -660,7 +660,7 @@ export default function LandingPage() {
               <span
                 className="symbol symbol-step2-bottomleft"
                 style={{
-                  position: "fixed",
+                  position: "absolute",
                   left: "5vw", // BOTTOM-LEFT CORNER: 4-8vw
                   bottom: "9vh", // BOTTOM-LEFT CORNER: 6-12vh
                   transformOrigin: "left bottom",
@@ -679,7 +679,7 @@ export default function LandingPage() {
               <span
                 className="symbol symbol-step3-bottomleft"
                 style={{
-                  position: "fixed",
+                  position: "absolute",
                   left: "8vw", // BOTTOM-LEFT CORNER: 4-8vw
                   bottom: "7vh", // BOTTOM-LEFT CORNER: 6-12vh
                   transformOrigin: "left bottom",
@@ -698,7 +698,7 @@ export default function LandingPage() {
               <span
                 className="symbol symbol-step4-topleft"
                 style={{
-                  position: "fixed",
+                  position: "absolute",
                   left: "7vw", // TOP-LEFT CORNER: 4-8vw
                   top: "9vh", // TOP-LEFT CORNER: 6-12vh
                   transformOrigin: "left top",
@@ -716,7 +716,7 @@ export default function LandingPage() {
               <span
                 className="symbol symbol-step4-bottomright"
                 style={{
-                  position: "fixed",
+                  position: "absolute",
                   right: "6vw", // BOTTOM-RIGHT CORNER: 4-8vw
                   bottom: "8vh", // BOTTOM-RIGHT CORNER: 6-12vh
                   transformOrigin: "right bottom",
@@ -786,7 +786,7 @@ export default function LandingPage() {
       {/* 4️⃣ TESTIMONIALS SECTION */}
       <section
         ref={testimonialsRef}
-        className="testimonials-section relative py-24 sm:py-32 overflow-hidden"
+        className="testimonials-section relative bg-white py-24 sm:py-32 overflow-hidden"
       >
         <div className="relative mx-auto max-w-7xl px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center mb-16">
