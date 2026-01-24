@@ -13,15 +13,15 @@ import toast from 'react-hot-toast';
 // ==================== COMPONENTS ====================
 
 // Chat Message Component
-function ChatMessage({ message, isUser, isStreaming }) {
+const ChatMessage = ({ message, isUser, isStreaming }) => {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       className={`flex gap-3 ${isUser ? 'flex-row-reverse' : ''}`}
     >
-      <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-        isUser ? 'bg-teal-600' : 'bg-gradient-to-br from-purple-500 to-indigo-600'
+      <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-sm ${
+        isUser ? 'bg-teal-600' : 'bg-gradient-to-br from-teal-500 to-teal-600'
       }`}>
         {isUser ? (
           <User className="w-4 h-4 text-white" />
@@ -39,24 +39,33 @@ function ChatMessage({ message, isUser, isStreaming }) {
           <p className="text-sm whitespace-pre-wrap">{message}</p>
         ) : (
           <div className="prose prose-sm prose-stone max-w-none">
-            <ReactMarkdown 
-              remarkPlugins={[remarkGfm]}
-              components={{
-                p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
-                ul: ({node, ...props}) => <ul className="list-disc list-inside mb-2" {...props} />,
-                ol: ({node, ...props}) => <ol className="list-decimal list-inside mb-2" {...props} />,
-                li: ({node, ...props}) => <li className="text-sm" {...props} />,
-                strong: ({node, ...props}) => <strong className="font-semibold text-stone-900" {...props} />,
-                code: ({node, inline, ...props}) => 
-                  inline 
-                    ? <code className="bg-stone-100 px-1 py-0.5 rounded text-xs" {...props} />
-                    : <code className="block bg-stone-100 p-2 rounded text-xs overflow-x-auto" {...props} />,
-              }}
-            >
-              {message}
-            </ReactMarkdown>
-            {isStreaming && (
-              <span className="inline-block w-2 h-4 bg-teal-600 animate-pulse ml-1" />
+            {isStreaming && (!message || message.length === 0) ? (
+               <div className="flex items-center gap-2 text-stone-500 py-1">
+                  <Loader2 className="w-4 h-4 animate-spin text-teal-500" />
+                  <span className="text-sm font-medium animate-pulse">Generating response...</span>
+               </div>
+            ) : (
+              <>
+                <ReactMarkdown 
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
+                    ul: ({node, ...props}) => <ul className="list-disc list-inside mb-2" {...props} />,
+                    ol: ({node, ...props}) => <ol className="list-decimal list-inside mb-2" {...props} />,
+                    li: ({node, ...props}) => <li className="text-sm" {...props} />,
+                    strong: ({node, ...props}) => <strong className="font-semibold text-stone-900" {...props} />,
+                    code: ({node, inline, ...props}) => 
+                      inline 
+                        ? <code className="bg-stone-100 px-1 py-0.5 rounded text-xs" {...props} />
+                        : <code className="block bg-stone-100 p-2 rounded text-xs overflow-x-auto" {...props} />,
+                  }}
+                >
+                  {message}
+                </ReactMarkdown>
+                {isStreaming && (
+                  <span className="inline-block w-2 h-4 bg-teal-600 animate-pulse ml-1 align-middle" />
+                )}
+              </>
             )}
           </div>
         )}
