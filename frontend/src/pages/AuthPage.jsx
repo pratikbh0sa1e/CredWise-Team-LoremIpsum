@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import LoginForm from "../components/auth/LoginForm";
 import SignupForm from "../components/auth/SignupForm";
@@ -75,7 +75,10 @@ const AuthPage = () => {
         {/* Left side - Branding */}
         <div className="hidden lg:block">
           <div className="text-center lg:text-left">
-            <div className="flex items-center justify-center lg:justify-start mb-8">
+            <Link
+              to="/"
+              className="flex items-center justify-center lg:justify-start mb-8 hover:opacity-80 transition-opacity"
+            >
               <div className="w-16 h-16 bg-teal-600 rounded-2xl flex items-center justify-center mr-4">
                 <span className="text-2xl font-bold text-white">CW</span>
               </div>
@@ -85,7 +88,7 @@ const AuthPage = () => {
                   AI-Powered Financial Intelligence
                 </p>
               </div>
-            </div>
+            </Link>
 
             <h2 className="text-4xl font-bold text-stone-900 mb-6">
               Your Smart Financial Companion
@@ -136,7 +139,10 @@ const AuthPage = () => {
         <div className="w-full">
           {/* Mobile branding */}
           <div className="lg:hidden text-center mb-8">
-            <div className="flex items-center justify-center mb-4">
+            <Link
+              to="/"
+              className="flex items-center justify-center mb-4 hover:opacity-80 transition-opacity"
+            >
               <div className="w-12 h-12 bg-teal-600 rounded-xl flex items-center justify-center mr-3">
                 <span className="text-xl font-bold text-white">CW</span>
               </div>
@@ -146,7 +152,7 @@ const AuthPage = () => {
                   AI-Powered Financial Intelligence
                 </p>
               </div>
-            </div>
+            </Link>
           </div>
 
           {isLogin ? (

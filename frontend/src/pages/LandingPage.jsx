@@ -118,6 +118,7 @@ const testimonials = [
 
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [statsAnimated, setStatsAnimated] = useState(false);
   const { user, isAuthenticated } = useAuth();
   const prefersReducedMotion = useReducedMotion();
 
@@ -230,16 +231,37 @@ export default function LandingPage() {
           numberEl.textContent = Math.round(target).toLocaleString();
         }
       });
+      setStatsAnimated(true);
       return;
     }
 
-    // Ensure DOM is ready and ScrollTrigger calculates correctly
-    const ctx = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: statsRef.current,
-        start: "top 90%", // Trigger slightly earlier (when top of element hits 90% of viewport)
-        once: true, // Ensure it only runs once
-        onEnter: () => {
+    // Add a small delay to ensure DOM is fully ready
+    const timer = setTimeout(() => {
+      // Ensure DOM is ready and ScrollTrigger calculates correctly
+      const ctx = gsap.context(() => {
+        // First, check if elements are visible on load and animate immediately if so
+        const checkAndAnimate = () => {
+          if (!statsRef.current) return;
+
+          const rect = statsRef.current.getBoundingClientRect();
+          const isVisible = rect.top < window.innerHeight * 0.9;
+
+          if (isVisible) {
+            // Animate immediately if already visible
+            animateStats();
+          } else {
+            // Set up ScrollTrigger for later
+            ScrollTrigger.create({
+              trigger: statsRef.current,
+              start: "top 90%",
+              once: true,
+              onEnter: animateStats,
+            });
+          }
+        };
+
+        const animateStats = () => {
+          setStatsAnimated(true);
           const statNumbers =
             statsRef.current?.querySelectorAll(".stat-number") || [];
 
@@ -261,15 +283,38 @@ export default function LandingPage() {
               },
             });
           });
-        },
-      });
-    }, statsRef); // Scope to statsRef
+        };
 
-    // Force refresh to ensure positions are correct
-    ScrollTrigger.refresh();
+        checkAndAnimate();
+      }, statsRef);
 
-    return () => ctx.revert();
-  }, [prefersReducedMotion]);
+      // Force refresh to ensure positions are correct
+      ScrollTrigger.refresh();
+
+      return () => ctx.revert();
+    }, 100); // Small delay to ensure DOM is ready
+
+    // Fallback: if animation hasn't started after 3 seconds, show values immediately
+    const fallbackTimer = setTimeout(() => {
+      if (!statsAnimated) {
+        const statNumbers = document.querySelectorAll(".stat-number");
+        statNumbers.forEach((numberEl) => {
+          const target = parseFloat(numberEl.dataset.target);
+          if (target % 1 !== 0) {
+            numberEl.textContent = target.toFixed(1);
+          } else {
+            numberEl.textContent = Math.round(target).toLocaleString();
+          }
+        });
+        setStatsAnimated(true);
+      }
+    }, 3000);
+
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(fallbackTimer);
+    };
+  }, [prefersReducedMotion, statsAnimated]);
 
   // GSAP Testimonials Animation
   useEffect(() => {

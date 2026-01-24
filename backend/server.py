@@ -421,7 +421,7 @@ class UserProfile(BaseModel):
     monthly_expenses: float = Field(..., ge=0)
     existing_emis: float = Field(default=0, ge=0)
     employment_type: str
-    credit_score: int = Field(default=650, ge=300, le=850)
+    credit_score: int = Field(default=650, ge=500, le=850)  # Minimum 500 instead of 300
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -1175,29 +1175,102 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
                 ai_credit_score = int(prediction.get('predicted_score', 650))
                 
                 # Ensure score is within valid range
-                profile_dict['credit_score'] = max(300, min(850, ai_credit_score))
+                profile_dict['credit_score'] = max(500, min(850, ai_credit_score))  # Minimum 500 instead of 300
                 
                 logger.info(f"AI-generated credit score: {profile_dict['credit_score']} for user {current_user['id']}")
                 
             except Exception as e:
                 logger.warning(f"AI credit scoring failed, using default: {e}")
-                # Fallback to rule-based scoring
-                income_score = min(100, profile_dict.get('monthly_income', 50000) / 1000)
-                debt_ratio = (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100
-                debt_penalty = max(0, debt_ratio - 30) * 2
-                age_bonus = min(20, max(0, profile_dict.get('age', 30) - 25))
+                # Fallback to improved rule-based scoring
+                monthly_income = profile_dict.get('monthly_income', 50000)
+                existing_emis = profile_dict.get('existing_emis', 0)
+                age = profile_dict.get('age', 30)
                 
-                calculated_score = 600 + income_score + age_bonus - debt_penalty
-                profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))
+                # Ensure we have valid values
+                if monthly_income <= 0:
+                    monthly_income = 50000  # Default to reasonable income
+                if existing_emis < 0:
+                    existing_emis = 0
+                    
+                # Income score: 0-100 based on income level
+                # More generous scoring for lower incomes
+                if monthly_income >= 100000:
+                    income_score = 100
+                elif monthly_income >= 75000:
+                    income_score = 85
+                elif monthly_income >= 50000:
+                    income_score = 70
+                elif monthly_income >= 30000:
+                    income_score = 55
+                elif monthly_income >= 20000:
+                    income_score = 40
+                else:
+                    income_score = 25  # Minimum reasonable score
+                
+                # Age bonus: 0-25 points for age stability
+                age_bonus = min(25, max(0, age - 21)) if age >= 21 else 0
+                
+                # Debt penalty: based on debt-to-income ratio
+                debt_ratio = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+                if debt_ratio <= 20:
+                    debt_penalty = 0
+                elif debt_ratio <= 40:
+                    debt_penalty = (debt_ratio - 20) * 1.5  # Gradual penalty
+                else:
+                    debt_penalty = 30 + (debt_ratio - 40) * 2  # Higher penalty for high debt
+                
+                # Base score calculation with better range
+                base_score = 550  # Higher base score
+                calculated_score = base_score + income_score + age_bonus - debt_penalty
+                
+                # Ensure minimum reasonable score for new users
+                profile_dict['credit_score'] = max(500, min(850, int(calculated_score)))  # Minimum 500 instead of 300
         else:
-            # Simple rule-based credit score calculation
-            income_score = min(100, profile_dict.get('monthly_income', 50000) / 1000)
-            debt_ratio = (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100
-            debt_penalty = max(0, debt_ratio - 30) * 2
-            age_bonus = min(20, max(0, profile_dict.get('age', 30) - 25))
+            # Simple rule-based credit score calculation with improved logic
+            monthly_income = profile_dict.get('monthly_income', 50000)
+            existing_emis = profile_dict.get('existing_emis', 0)
+            age = profile_dict.get('age', 30)
             
-            calculated_score = 600 + income_score + age_bonus - debt_penalty
-            profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))
+            # Ensure we have valid values
+            if monthly_income <= 0:
+                monthly_income = 50000  # Default to reasonable income
+            if existing_emis < 0:
+                existing_emis = 0
+                
+            # Income score: 0-100 based on income level
+            # More generous scoring for lower incomes
+            if monthly_income >= 100000:
+                income_score = 100
+            elif monthly_income >= 75000:
+                income_score = 85
+            elif monthly_income >= 50000:
+                income_score = 70
+            elif monthly_income >= 30000:
+                income_score = 55
+            elif monthly_income >= 20000:
+                income_score = 40
+            else:
+                income_score = 25  # Minimum reasonable score
+            
+            # Age bonus: 0-25 points for age stability
+            age_bonus = min(25, max(0, age - 21)) if age >= 21 else 0
+            
+            # Debt penalty: based on debt-to-income ratio
+            debt_ratio = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+            if debt_ratio <= 20:
+                debt_penalty = 0
+            elif debt_ratio <= 40:
+                debt_penalty = (debt_ratio - 20) * 1.5  # Gradual penalty
+            else:
+                debt_penalty = 30 + (debt_ratio - 40) * 2  # Higher penalty for high debt
+            
+            # Base score calculation with better range
+            base_score = 550  # Higher base score
+            calculated_score = base_score + income_score + age_bonus - debt_penalty
+            
+            # Ensure minimum reasonable score for new users
+            final_score = max(500, min(850, int(calculated_score)))  # Minimum 500 instead of 300
+            profile_dict['credit_score'] = final_score
         
         # Store in persistent storage (database or file-based fallback)
         if DATABASE_AVAILABLE:
@@ -1348,26 +1421,100 @@ async def update_user_profile(profile_id: str, profile_data: UserProfileCreate, 
                 
                 prediction = credit_model.predict_credit_score(credit_data)
                 ai_credit_score = int(prediction.get('predicted_score', 650))
-                profile_dict['credit_score'] = max(300, min(850, ai_credit_score))
+                profile_dict['credit_score'] = max(500, min(850, ai_credit_score))  # Minimum 500 instead of 300
                 logger.info(f"AI-generated credit score for update: {profile_dict['credit_score']} for user {current_user['id']}")
                 
             except Exception as e:
                 logger.warning(f"AI credit scoring failed during update: {e}")
-                # Keep existing credit score or calculate basic one
-                income_score = min(100, profile_dict.get('monthly_income', 50000) / 1000)
-                debt_ratio = (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100
-                debt_penalty = max(0, debt_ratio - 30) * 2
-                age_bonus = min(20, max(0, profile_dict.get('age', 30) - 25))
-                calculated_score = 600 + income_score + age_bonus - debt_penalty
-                profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))
+                # Improved rule-based scoring for profile updates
+                monthly_income = profile_dict.get('monthly_income', 50000)
+                existing_emis = profile_dict.get('existing_emis', 0)
+                age = profile_dict.get('age', 30)
+                
+                # Ensure we have valid values
+                if monthly_income <= 0:
+                    monthly_income = 50000  # Default to reasonable income
+                if existing_emis < 0:
+                    existing_emis = 0
+                    
+                # Income score: 0-100 based on income level
+                # More generous scoring for lower incomes
+                if monthly_income >= 100000:
+                    income_score = 100
+                elif monthly_income >= 75000:
+                    income_score = 85
+                elif monthly_income >= 50000:
+                    income_score = 70
+                elif monthly_income >= 30000:
+                    income_score = 55
+                elif monthly_income >= 20000:
+                    income_score = 40
+                else:
+                    income_score = 25  # Minimum reasonable score
+                
+                # Age bonus: 0-25 points for age stability
+                age_bonus = min(25, max(0, age - 21)) if age >= 21 else 0
+                
+                # Debt penalty: based on debt-to-income ratio
+                debt_ratio = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+                if debt_ratio <= 20:
+                    debt_penalty = 0
+                elif debt_ratio <= 40:
+                    debt_penalty = (debt_ratio - 20) * 1.5  # Gradual penalty
+                else:
+                    debt_penalty = 30 + (debt_ratio - 40) * 2  # Higher penalty for high debt
+                
+                # Base score calculation with better range
+                base_score = 550  # Higher base score
+                calculated_score = base_score + income_score + age_bonus - debt_penalty
+                
+                # Ensure minimum reasonable score for updates
+                profile_dict['credit_score'] = max(500, min(850, int(calculated_score)))  # Minimum 500 instead of 300
         else:
-            # Simple rule-based credit score
-            income_score = min(100, profile_dict.get('monthly_income', 50000) / 1000)
-            debt_ratio = (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100
-            debt_penalty = max(0, debt_ratio - 30) * 2
-            age_bonus = min(20, max(0, profile_dict.get('age', 30) - 25))
-            calculated_score = 600 + income_score + age_bonus - debt_penalty
-            profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))
+            # Improved rule-based credit score for profile updates
+            monthly_income = profile_dict.get('monthly_income', 50000)
+            existing_emis = profile_dict.get('existing_emis', 0)
+            age = profile_dict.get('age', 30)
+            
+            # Ensure we have valid values
+            if monthly_income <= 0:
+                monthly_income = 50000  # Default to reasonable income
+            if existing_emis < 0:
+                existing_emis = 0
+                
+            # Income score: 0-100 based on income level
+            # More generous scoring for lower incomes
+            if monthly_income >= 100000:
+                income_score = 100
+            elif monthly_income >= 75000:
+                income_score = 85
+            elif monthly_income >= 50000:
+                income_score = 70
+            elif monthly_income >= 30000:
+                income_score = 55
+            elif monthly_income >= 20000:
+                income_score = 40
+            else:
+                income_score = 25  # Minimum reasonable score
+            
+            # Age bonus: 0-25 points for age stability
+            age_bonus = min(25, max(0, age - 21)) if age >= 21 else 0
+            
+            # Debt penalty: based on debt-to-income ratio
+            debt_ratio = (existing_emis / monthly_income) * 100 if monthly_income > 0 else 0
+            if debt_ratio <= 20:
+                debt_penalty = 0
+            elif debt_ratio <= 40:
+                debt_penalty = (debt_ratio - 20) * 1.5  # Gradual penalty
+            else:
+                debt_penalty = 30 + (debt_ratio - 40) * 2  # Higher penalty for high debt
+            
+            # Base score calculation with better range
+            base_score = 550  # Higher base score
+            calculated_score = base_score + income_score + age_bonus - debt_penalty
+            
+            # Ensure minimum reasonable score for updates
+            profile_dict['credit_score'] = max(500, min(850, int(calculated_score)))  # Minimum 500 instead of 300
         
         # Update in database
         if DATABASE_AVAILABLE:
@@ -1630,7 +1777,7 @@ async def get_credit_analysis(request_data: dict, current_user: dict = Depends(g
         
         # Get credit score from profile - use explicit value or default to 700
         credit_score = user_profile.get('credit_score')
-        if credit_score is None or credit_score < 300:
+        if credit_score is None or credit_score < 500:  # Updated minimum to 500
             credit_score = 700  # Sensible default
         
         logger.info(f"Credit analysis for user - credit_score: {credit_score}, profile: {user_profile.get('name', 'unknown')}")
@@ -1675,7 +1822,7 @@ async def get_credit_analysis(request_data: dict, current_user: dict = Depends(g
             else:
                 score_adjustment = 15
             
-            predicted_score = min(850, max(300, credit_score + score_adjustment))
+            predicted_score = min(850, max(500, credit_score + score_adjustment))  # Minimum 500 instead of 300
         else:
             ensemble_score = 0.05
             risk_level = "Low"
@@ -1705,7 +1852,7 @@ async def get_credit_analysis(request_data: dict, current_user: dict = Depends(g
         logger.error(f"Error in credit analysis: {e}")
         # Fallback with sensible defaults
         credit_score = request_data.get('user_profile', {}).get('credit_score', 700)
-        if credit_score is None or credit_score < 300:
+        if credit_score is None or credit_score < 500:  # Updated minimum to 500
             credit_score = 700
         return {
             'risk_score': 0.05,
@@ -2558,8 +2705,8 @@ async def set_user_credit_score(
         user_id = request_data.get('user_id', admin_user['id'])  # Default to current user
         new_score = request_data.get('credit_score')
         
-        if not new_score or not (300 <= new_score <= 850):
-            raise HTTPException(status_code=400, detail="Credit score must be between 300 and 850")
+        if not new_score or not (500 <= new_score <= 850):  # Updated minimum to 500
+            raise HTTPException(status_code=400, detail="Credit score must be between 500 and 850")
         
         # Update user profile
         updated = False
@@ -2809,7 +2956,7 @@ class EligibilityRequest(BaseModel):
     loan_amount: float = Field(..., gt=0)
     tenure_months: int = Field(..., gt=0, le=480)
     loan_type: str = Field(..., pattern="^(personal|education|home)$")
-    credit_score: int = Field(default=650, ge=300, le=850)
+    credit_score: int = Field(default=650, ge=500, le=850)  # Minimum 500 instead of 300
     age: int = Field(default=30, ge=18, le=100)
     employment_type: str = Field(default="salaried")
     name: str = Field(default="User")
@@ -2821,7 +2968,7 @@ class WhatIfRequest(BaseModel):
     loan_amount: float = Field(..., gt=0)
     tenure_months: int = Field(..., gt=0, le=480)
     existing_emis: float = Field(default=0, ge=0)
-    credit_score: int = Field(default=650, ge=300, le=850)
+    credit_score: int = Field(default=650, ge=500, le=850)  # Minimum 500 instead of 300
 
 class WhatIfResponse(BaseModel):
     monthly_emi: float
@@ -2907,8 +3054,8 @@ def simulate_monthly_credit_behavior(user_profile: Dict) -> Dict:
     # STEP 5: Calculate Net Change
     net_change = emi_impact + utilization_impact
     
-    # STEP 6: Apply Score Limits (300-850)
-    new_score = max(300, min(850, current_credit_score + net_change))
+    # STEP 6: Apply Score Limits (500-850) - Improved minimum score
+    new_score = max(500, min(850, current_credit_score + net_change))  # Minimum 500 instead of 300
     actual_change = new_score - current_credit_score
     
     # STEP 7: Generate Explanations
@@ -2962,11 +3109,11 @@ def simulate_monthly_credit_behavior(user_profile: Dict) -> Dict:
                 "impact": "0",
                 "reason": "Credit score reached maximum limit of 850"
             })
-        elif new_score == 300:
+        elif new_score == 500:  # Updated minimum to 500
             explanations.append({
                 "factor": "Score Limit",
                 "impact": "0",
-                "reason": "Credit score reached minimum limit of 300"
+                "reason": "Credit score reached minimum limit of 500"  # Updated message
             })
     
     return {
