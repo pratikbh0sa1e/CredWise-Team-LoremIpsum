@@ -261,7 +261,9 @@ const SmartForecasting = () => {
       );
 
       if (response.data.success) {
-        setImprovementPaths(response.data.improvement_paths);
+        console.log('Raw improvement paths response:', response.data);
+        console.log('Setting improvement paths:', response.data.improvement_paths);
+        setImprovementPaths(response.data.improvement_paths || []);
         toast.success('Improvement paths generated!');
       } else {
         toast.error(response.data.error || 'Failed to generate improvement paths');

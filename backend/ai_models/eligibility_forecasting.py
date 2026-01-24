@@ -726,7 +726,7 @@ class SmartEligibilityForecaster:
             # Calculate impact
             impact = improved_prob - current_prob
             
-            if impact > 0.05:  # Only include meaningful improvements (>5%)
+            if impact > 0.01:  # Include minor improvements (>1%)
                 path = ImprovementPath(
                     factor=scenario['factor'],
                     current_value=list(scenario['changes'].values())[0] / 1.2 if 'income' in scenario['factor'].lower() else list(user_profile.values())[0],

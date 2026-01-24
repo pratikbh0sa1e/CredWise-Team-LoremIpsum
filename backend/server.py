@@ -70,11 +70,11 @@ try:
     client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=5000)
     db = client[os.environ.get('DB_NAME', 'credwise')]
     # Temporarily disable database for SSL issues
-    DATABASE_AVAILABLE = False
-    print("INFO: Database temporarily disabled due to SSL connection issues")
-    # DATABASE_AVAILABLE = True
-    # if IS_PRODUCTION:
-    #     print("SUCCESS: Database connection established")
+    # DATABASE_AVAILABLE = False
+    # print("INFO: Database temporarily disabled due to SSL connection issues")
+    DATABASE_AVAILABLE = True
+    if IS_PRODUCTION:
+        print("SUCCESS: Database connection established")
 except Exception as e:
     print(f"WARNING: Database not available: {e} - using in-memory storage")
     DATABASE_AVAILABLE = False
@@ -2646,6 +2646,52 @@ async def set_user_credit_score(
     except Exception as e:
         logger.error(f"Error updating credit score: {e}")
         raise HTTPException(status_code=500, detail="Failed to update credit score")
+
+@api_router.get("/user/profiles")
+async def get_my_user_profile(current_user: dict = Depends(get_current_user)):
+    """Get current user's profile"""
+    try:
+        user_id = current_user['id']
+        profiles = []
+        
+        if DATABASE_AVAILABLE:
+            try:
+                db_profile = await db.user_profiles.find_one({"user_id": user_id}, {"_id": 0})
+                if db_profile:
+                    profiles.append(db_profile)
+            except Exception as e:
+                logger.warning(f"Database read failed: {e}")
+        
+        if not profiles:
+            import json
+            profiles_file = ROOT_DIR / 'user_profiles.json'
+            try:
+                if profiles_file.exists():
+                    with open(profiles_file, 'r') as f:
+                        profiles_data = json.load(f)
+                    
+                    if user_id in profiles_data:
+                        profiles.append(profiles_data[user_id])
+            except Exception as e:
+                logger.warning(f"File read failed: {e}")
+        
+        # If still no profile, return basic info from auth
+        if not profiles:
+            profiles.append({
+                'user_id': user_id,
+                'email': current_user.get('sub', ''),
+                'name': 'User',
+                # Add defaults so frontend doesn't crash but knows it's basic
+                'monthly_income': 50000,
+                'monthly_expenses': 20000,
+                'credit_score': 700
+            })
+        
+        return profiles
+        
+    except Exception as e:
+        logger.error(f"Error getting user profile: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get user profile")
 
 @api_router.get("/admin/user-profiles")
 async def get_all_user_profiles(admin_user: dict = Depends(get_admin_user)):
