@@ -104,19 +104,25 @@ const RealLoanBrowser = () => {
       const apiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
       const token = localStorage.getItem('credwise_token');
       
+      console.log('Fetching loans from:', `${apiUrl}/loans/browse`);
+      
       const response = await axios.get(`${apiUrl}/loans/browse`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
+      console.log('Loans response:', response.data);
+
       if (response.data.success) {
-        setLoans(response.data.loans);
-        toast.success(`Loaded ${response.data.total_loans} real loan products!`);
+        setLoans(response.data.loans || []);
+        toast.success(`Loaded ${response.data.total_loans || response.data.loans?.length || 0} real loan products!`);
       } else {
+        console.error('Backend returned error:', response.data);
         toast.error(response.data.error || 'Failed to load loan products');
       }
     } catch (error) {
       console.error('Error loading loans:', error);
-      toast.error('Failed to load loan products');
+      const errorMessage = error.response?.data?.detail || error.response?.data?.error || error.message || 'Failed to load loan products';
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }
