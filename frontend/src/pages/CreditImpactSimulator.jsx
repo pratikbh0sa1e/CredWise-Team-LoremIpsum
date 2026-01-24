@@ -24,7 +24,9 @@ import {
   Shield,
   TrendingUpIcon,
   Info,
+  Sparkles,
 } from "lucide-react";
+
 import {
   Card,
   CardContent,
@@ -218,6 +220,8 @@ export default function CreditImpactSimulator() {
   const [simulationResult, setSimulationResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [currentCreditScore, setCurrentCreditScore] = useState(650);
+  const [aiInsights, setAiInsights] = useState(null);
+  const [loadingInsights, setLoadingInsights] = useState(false);
 
   // Load user profile
   useEffect(() => {
@@ -250,9 +254,45 @@ export default function CreditImpactSimulator() {
     };
   }, [user?.id]);
 
+  // Session Storage Key
+  const SIMULATION_STORAGE_KEY = "credwise_simulation_state";
+
+  // Load session state on mount
+  useEffect(() => {
+    try {
+      const savedState = sessionStorage.getItem(SIMULATION_STORAGE_KEY);
+      if (savedState) {
+        const parsedState = JSON.parse(savedState);
+        if (parsedState.selectedAction) setSelectedAction(parsedState.selectedAction);
+        if (parsedState.actionParams) setActionParams(parsedState.actionParams);
+        if (parsedState.simulationResult) setSimulationResult(parsedState.simulationResult);
+        if (parsedState.aiInsights) setAiInsights(parsedState.aiInsights);
+        if (parsedState.currentCreditScore) setCurrentCreditScore(parsedState.currentCreditScore);
+        debug.log("Restored simulation state from session storage");
+      }
+    } catch (error) {
+      debug.error("Error loading simulation state:", error);
+    }
+  }, []);
+
+  // Save session state on changes
+  useEffect(() => {
+    if (selectedAction || simulationResult || aiInsights) {
+      const stateToSave = {
+        selectedAction,
+        actionParams,
+        simulationResult,
+        aiInsights,
+        currentCreditScore
+      };
+      sessionStorage.setItem(SIMULATION_STORAGE_KEY, JSON.stringify(stateToSave));
+    }
+  }, [selectedAction, actionParams, simulationResult, aiInsights, currentCreditScore]);
+
   // Initialize action parameters when action changes
   useEffect(() => {
-    if (selectedAction && FINANCIAL_ACTIONS[selectedAction]) {
+    // Only set default params if not already set (to avoid overwriting loaded state)
+    if (selectedAction && FINANCIAL_ACTIONS[selectedAction] && Object.keys(actionParams).length === 0) {
       const action = FINANCIAL_ACTIONS[selectedAction];
       const initialParams = {};
       action.params.forEach((param) => {
@@ -497,7 +537,43 @@ export default function CreditImpactSimulator() {
     setSelectedAction("");
     setActionParams({});
     setSimulationResult(null);
+    setAiInsights(null);
+    sessionStorage.removeItem(SIMULATION_STORAGE_KEY);
   };
+
+  // Fetch AI-powered credit improvement insights
+  const fetchAIInsights = useCallback(async () => {
+    if (!userProfile) return;
+    
+    setLoadingInsights(true);
+    try {
+      const response = await apiEndpoints.getCreditAIInsights({
+        credit_score: currentCreditScore,
+        user_profile: {
+          monthly_income: userProfile.monthly_income || 50000,
+          monthly_expenses: userProfile.monthly_expenses || 25000,
+          existing_emis: userProfile.existing_emis || 5000,
+          age: userProfile.age || 30,
+          employment_type: userProfile.employment_type || "salaried",
+        },
+        simulation_result: simulationResult ? {
+          action_type: selectedAction,
+          score_change: simulationResult.score_change,
+          predicted_score: simulationResult.predicted_score,
+          risk_level: simulationResult.risk_level,
+        } : null,
+      });
+      
+      if (response.data?.success || response.data?.insights) {
+        setAiInsights(response.data.insights);
+        debug.log("AI credit insights fetched:", response.data);
+      }
+    } catch (error) {
+      debug.error("Error fetching AI insights:", error);
+    } finally {
+      setLoadingInsights(false);
+    }
+  }, [currentCreditScore, userProfile, simulationResult, selectedAction]);
 
   const getScoreChangeColor = (change) => {
     if (change > 0) return "text-teal-600";
@@ -554,20 +630,20 @@ export default function CreditImpactSimulator() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Simulation Setup */}
-          <div className="lg:col-span-1">
-            <Card className="sticky top-8">
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <Target className="h-5 w-5 text-primary" />
-                  <span>Simulation Setup</span>
-                </CardTitle>
-                <CardDescription>
-                  Select a financial decision to analyze its impact
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
+        <div className="space-y-8">
+          {/* Simulation Setup - Top & Compact */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center space-x-2">
+                <Target className="h-5 w-5 text-primary" />
+                <span>Simulation Setup</span>
+              </CardTitle>
+              <CardDescription>
+                Select a financial decision to analyze its impact
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
                 {/* Current Credit Score */}
                 <div className="space-y-2">
                   <Label>Current Credit Score</Label>
@@ -582,7 +658,7 @@ export default function CreditImpactSimulator() {
                       max={850}
                       className="flex-1"
                     />
-                    <Badge variant="outline" className="text-primary">
+                    <Badge variant="outline" className="text-primary whitespace-nowrap">
                       {currentCreditScore >= 750
                         ? "Excellent"
                         : currentCreditScore >= 700
@@ -609,11 +685,6 @@ export default function CreditImpactSimulator() {
                       </option>
                     ))}
                   </select>
-                  {selectedAction && (
-                    <p className="text-sm text-muted-foreground">
-                      {FINANCIAL_ACTIONS[selectedAction].description}
-                    </p>
-                  )}
                 </div>
 
                 {/* Dynamic Parameters */}
@@ -624,15 +695,9 @@ export default function CreditImpactSimulator() {
                       {param.type === "slider" && (
                         <div className="space-y-2">
                           <div className="flex justify-between items-center">
-                            <span className="text-sm text-muted-foreground">
-                              {param.min}
-                            </span>
                             <span className="text-sm font-semibold text-primary">
                               {actionParams[param.key] || param.default}
                               {param.key.includes("percent") && "%"}
-                            </span>
-                            <span className="text-sm text-muted-foreground">
-                              {param.max}
                             </span>
                           </div>
                           <Slider
@@ -681,7 +746,7 @@ export default function CreditImpactSimulator() {
                   ))}
 
                 {/* Action Buttons */}
-                <div className="flex space-x-3">
+                <div className="flex space-x-2">
                   <Button
                     onClick={runSimulation}
                     disabled={!selectedAction || loading}
@@ -692,18 +757,19 @@ export default function CreditImpactSimulator() {
                     ) : (
                       <BarChart3 className="h-4 w-4 mr-2" />
                     )}
-                    Run Simulation
+                    Simulate
                   </Button>
-                  <Button variant="outline" onClick={resetSimulation}>
-                    Reset
+                  <Button variant="outline" onClick={resetSimulation} size="icon">
+                    <Minus className="h-4 w-4" />
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Results */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="space-y-6">
+
             {loading && (
               <Card>
                 <CardContent className="py-12">
@@ -732,6 +798,164 @@ export default function CreditImpactSimulator() {
                           : "FINANCIAL DECISION ANALYSIS"}
                       </p>
                     </div>
+                  </CardContent>
+                </Card>
+
+                {/* AI Credit Improvement Insights - Moved to top & Themed Teal */}
+                <Card className="border-2 border-teal-200 bg-gradient-to-br from-teal-50 to-emerald-50">
+                  <CardHeader className="bg-gradient-to-r from-teal-600 to-emerald-600 text-white rounded-t-lg">
+                    <CardTitle className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <Sparkles className="h-5 w-5" />
+                        <span>AI Credit Improvement Insights</span>
+                      </div>
+                      <Button 
+                        onClick={fetchAIInsights}
+                        disabled={loadingInsights}
+                        variant="secondary"
+                        size="sm"
+                        className="bg-white/20 hover:bg-white/30 text-white border-white/30"
+                      >
+                        {loadingInsights ? (
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            Analyzing...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="h-4 w-4 mr-2" />
+                            Get AI Insights
+                          </>
+                        )}
+                      </Button>
+                    </CardTitle>
+                    <CardDescription className="text-teal-100">
+                      Personalized recommendations powered by AI to improve your credit score
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-6">
+                    {loadingInsights ? (
+                      <div className="text-center py-8">
+                        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600 mx-auto mb-4"></div>
+                        <p className="text-teal-700 font-medium">Generating personalized insights...</p>
+                        <p className="text-sm text-teal-500 mt-1">Analyzing your financial profile with AI</p>
+                      </div>
+                    ) : aiInsights ? (
+                      <div className="space-y-6">
+                        {/* Overall Assessment */}
+                        <div className="bg-white rounded-lg p-4 shadow-sm border border-teal-100">
+                          <div className="flex items-center justify-between mb-2">
+                            <h4 className="font-semibold text-teal-800">Overall Assessment</h4>
+                            <Badge className={`${
+                              aiInsights.score_category === "Excellent" ? "bg-teal-100 text-teal-800" :
+                              aiInsights.score_category === "Good" ? "bg-green-100 text-green-800" :
+                              aiInsights.score_category === "Fair" ? "bg-yellow-100 text-yellow-800" :
+                              "bg-red-100 text-red-800"
+                            }`}>
+                              {aiInsights.score_category}
+                            </Badge>
+                          </div>
+                          <p className="text-gray-700">{aiInsights.overall_assessment}</p>
+                        </div>
+
+                        {/* Priority Actions */}
+                        {aiInsights.priority_actions && aiInsights.priority_actions.length > 0 && (
+                          <div>
+                            <h4 className="font-semibold text-teal-800 mb-3 flex items-center">
+                              <Target className="h-4 w-4 mr-2" />
+                              Priority Actions
+                            </h4>
+                            <div className="space-y-3">
+                              {aiInsights.priority_actions.map((action, idx) => (
+                                <div key={idx} className="bg-white rounded-lg p-4 shadow-sm border border-teal-100">
+                                  <div className="flex items-start justify-between mb-2">
+                                    <div>
+                                      <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                                        {action.category}
+                                      </span>
+                                      <h5 className="font-medium text-gray-800 mt-1">{action.title}</h5>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                      <Badge className={`text-xs ${
+                                        action.impact === "High" ? "bg-red-100 text-red-700" :
+                                        action.impact === "Medium" ? "bg-yellow-100 text-yellow-700" :
+                                        "bg-green-100 text-green-700"
+                                      }`}>
+                                        {action.impact} Impact
+                                      </Badge>
+                                    </div>
+                                  </div>
+                                  <p className="text-sm text-gray-600 mb-2">{action.description}</p>
+                                  <div className="flex items-center justify-between text-xs text-gray-500">
+                                    <span className="flex items-center">
+                                      <Clock className="h-3 w-3 mr-1" />
+                                      {action.timeline}
+                                    </span>
+                                    <span className="text-teal-600 font-medium">
+                                      +{action.expected_score_boost}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Monthly Checklist */}
+                        {aiInsights.monthly_checklist && aiInsights.monthly_checklist.length > 0 && (
+                          <div className="bg-white rounded-lg p-4 shadow-sm border border-teal-100">
+                            <h4 className="font-semibold text-teal-800 mb-3 flex items-center">
+                              <CheckCircle className="h-4 w-4 mr-2" />
+                              Monthly Checklist
+                            </h4>
+                            <ul className="space-y-2">
+                              {aiInsights.monthly_checklist.map((item, idx) => (
+                                <li key={idx} className="flex items-start text-sm text-gray-700">
+                                  <span className="text-teal-500 mr-2">✓</span>
+                                  {item}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Warnings */}
+                        {aiInsights.warnings && aiInsights.warnings.length > 0 && (
+                          <div className="bg-amber-50 rounded-lg p-4 border border-amber-200">
+                            <h4 className="font-semibold text-amber-800 mb-2 flex items-center">
+                              <AlertTriangle className="h-4 w-4 mr-2" />
+                              Things to Avoid
+                            </h4>
+                            <ul className="space-y-1">
+                              {aiInsights.warnings.map((warning, idx) => (
+                                <li key={idx} className="flex items-start text-sm text-amber-700">
+                                  <span className="text-amber-500 mr-2">⚠</span>
+                                  {warning}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Encouragement */}
+                        {aiInsights.encouragement && (
+                          <div className="bg-gradient-to-r from-teal-50 to-green-50 rounded-lg p-4 border border-teal-200">
+                            <div className="flex items-start">
+                              <Lightbulb className="h-5 w-5 text-teal-600 mr-3 flex-shrink-0 mt-0.5" />
+                              <p className="text-teal-800 font-medium">{aiInsights.encouragement}</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <Sparkles className="h-12 w-12 text-teal-300 mx-auto mb-4" />
+                        <h4 className="font-semibold text-teal-700 mb-2">Get Personalized Recommendations</h4>
+                        <p className="text-sm text-teal-500 mb-4">
+                          Click "Get AI Insights" to receive customized advice on improving your credit score based on your profile.
+                        </p>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
 
@@ -1154,219 +1378,6 @@ export default function CreditImpactSimulator() {
                   </Card>
                 </div>
 
-                {/* Three-Column Analysis Layout */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Recommended Action Plan */}
-                  <Card className="bg-teal-50 border-teal-200">
-                    <CardHeader className="bg-teal-500 text-white rounded-t-lg">
-                      <CardTitle className="text-center text-sm font-bold">
-                        RECOMMENDED ACTION PLAN
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4">
-                      <div className="space-y-3">
-                        <div className="flex items-start space-x-2">
-                          <span className="text-green-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Reconsider this decision</strong> -
-                            significantly impacts credit score
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Explore alternatives</strong> with less than{" "}
-                            {Math.abs(simulationResult.score_change)} point
-                            impact
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>
-                              Plan for {simulationResult.recovery_timeline}
-                              -month recovery period
-                            </strong>{" "}
-                            if proceeding
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Focus on recovery actions</strong> to
-                            minimize long-term damage
-                          </span>
-                        </div>
-                        {simulationResult.score_change < -20 && (
-                          <div className="flex items-start space-x-2">
-                            <span className="text-red-600 font-bold text-sm">
-                              •
-                            </span>
-                            <span className="text-sm text-gray-700">
-                              <strong>Avoid major loan applications</strong>{" "}
-                              during recovery period
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Key Metrics */}
-                  <Card className="bg-teal-50 border-teal-200">
-                    <CardHeader className="bg-teal-500 text-white rounded-t-lg">
-                      <CardTitle className="text-center text-sm font-bold">
-                        KEY METRICS
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4">
-                      <div className="space-y-3">
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Current Score:</strong>{" "}
-                            {simulationResult.current_score}
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Predicted Score:</strong>{" "}
-                            {simulationResult.predicted_score}
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Expected Change:</strong>{" "}
-                            {simulationResult.score_change > 0 ? "+" : ""}
-                            {simulationResult.score_change} points
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Risk Level:</strong>{" "}
-                            {simulationResult.risk_level.toUpperCase()}
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Confidence Range:</strong> ±
-                            {Math.round(
-                              (simulationResult.confidence_range.max -
-                                simulationResult.confidence_range.min) /
-                                2,
-                            )}{" "}
-                            points
-                          </span>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Credit Score Factors */}
-                  <Card className="bg-teal-50 border-teal-200">
-                    <CardHeader className="bg-teal-500 text-white rounded-t-lg">
-                      <CardTitle className="text-center text-sm font-bold">
-                        CREDIT SCORE FACTORS
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4">
-                      <div className="space-y-3">
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Payment History (35%)</strong> -{" "}
-                            {simulationResult.score_change < 0
-                              ? "Severely impacted by missed EMIs"
-                              : "Remains stable over time"}
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Credit Utilization (30%)</strong> -{" "}
-                            {selectedAction === "credit_utilization"
-                              ? "May increase if EMIs missed"
-                              : "Unaffected by payment patterns"}
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Credit History Length (15%)</strong> -
-                            Remains stable over time
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>Credit Mix (10%)</strong> - Unaffected by
-                            payment patterns
-                          </span>
-                        </div>
-                        <div className="flex items-start space-x-2">
-                          <span className="text-teal-600 font-bold text-sm">
-                            •
-                          </span>
-                          <span className="text-sm text-gray-700">
-                            <strong>New Credit (10%)</strong> -{" "}
-                            {selectedAction === "new_loan"
-                              ? "Avoid new applications during recovery"
-                              : "Avoid new applications"}
-                          </span>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-
-                {/* AI Explanation */}
-                <Card className="bg-gradient-to-br from-teal-50 to-teal-100 border-teal-200">
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-2 text-teal-700">
-                      <Lightbulb className="h-5 w-5" />
-                      <span>AI Explanation</span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div
-                      className="community-markdown ai-explanation text-teal-700"
-                      dangerouslySetInnerHTML={{
-                        __html: renderMarkdown(simulationResult.explanation),
-                      }}
-                    />
-                  </CardContent>
-                </Card>
-
                 {/* Enhanced Simulation Assumptions */}
                 <Card className="bg-amber-50 border-amber-200">
                   <CardHeader>
@@ -1442,6 +1453,8 @@ export default function CreditImpactSimulator() {
                     </div>
                   </CardContent>
                 </Card>
+
+
               </>
             )}
 

@@ -3630,6 +3630,205 @@ def generate_credit_impact_explanation(action_type, params, score_change):
     base_explanation = explanations.get(action_type, "This action will impact various factors that contribute to your credit score calculation.")
     return f"**{action_display_name}** typically has a {impact} impact on credit scores. {base_explanation}"
 
+
+@api_router.post("/credit/ai-insights", response_model=dict)
+async def get_credit_improvement_insights(
+    request_data: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Generate AI-powered personalized credit score improvement insights
+    Uses GROQ LLM for intelligent recommendations
+    """
+    try:
+        from langchain_groq import ChatGroq
+        from langchain_core.messages import SystemMessage, HumanMessage
+        
+        credit_score = request_data.get('credit_score', 650)
+        user_profile = request_data.get('user_profile', {})
+        simulation_result = request_data.get('simulation_result', None)
+        
+        # Extract user financial data
+        monthly_income = user_profile.get('monthly_income', 50000)
+        monthly_expenses = user_profile.get('monthly_expenses', 25000)
+        existing_emis = user_profile.get('existing_emis', 5000)
+        age = user_profile.get('age', 30)
+        employment_type = user_profile.get('employment_type', 'salaried')
+        
+        # Calculate key metrics
+        emi_to_income_ratio = (existing_emis / monthly_income * 100) if monthly_income > 0 else 0
+        savings_rate = ((monthly_income - monthly_expenses - existing_emis) / monthly_income * 100) if monthly_income > 0 else 0
+        
+        # Build context for AI
+        context = f"""
+User Financial Profile:
+- Credit Score: {credit_score}
+- Monthly Income: ₹{monthly_income:,}
+- Monthly Expenses: ₹{monthly_expenses:,}
+- Existing EMIs: ₹{existing_emis:,}
+- EMI-to-Income Ratio: {emi_to_income_ratio:.1f}%
+- Savings Rate: {savings_rate:.1f}%
+- Age: {age}
+- Employment Type: {employment_type}
+"""
+        
+        if simulation_result:
+            context += f"""
+Recent Simulation:
+- Action Taken: {simulation_result.get('action_type', 'N/A')}
+- Score Change: {simulation_result.get('score_change', 0)} points
+- Predicted Score: {simulation_result.get('predicted_score', credit_score)}
+- Risk Level: {simulation_result.get('risk_level', 'N/A')}
+"""
+
+        # Initialize GROQ LLM
+        llm = ChatGroq(
+            api_key=os.environ.get("GROQ_API_KEY"),
+            model="llama-3.3-70b-versatile",
+            temperature=0.4,
+        )
+        
+        system_prompt = """You are CredWise AI, an expert Indian credit score advisor. Generate personalized, actionable credit improvement insights.
+
+IMPORTANT GUIDELINES:
+1. Provide specific, actionable recommendations tailored to the user's profile
+2. Focus on these key areas: EMI Discipline, Credit Utilization, Payment History, Credit Mix, Credit Age
+3. Use Indian financial context (₹, RBI guidelines, Indian credit bureaus)
+4. Be encouraging but realistic about timelines
+5. Format response as JSON with the following structure ONLY, no other text:
+
+{
+    "overall_assessment": "Brief assessment of current credit health",
+    "score_category": "Excellent/Good/Fair/Poor",
+    "priority_actions": [
+        {
+            "category": "EMI Discipline/Credit Utilization/Payment History/Credit Mix/Credit Age",
+            "title": "Short action title",
+            "description": "Detailed actionable advice",
+            "impact": "High/Medium/Low",
+            "timeline": "Immediate/1-3 months/3-6 months/6-12 months",
+            "expected_score_boost": "5-15 points"
+        }
+    ],
+    "monthly_checklist": [
+        "Specific monthly action 1",
+        "Specific monthly action 2"
+    ],
+    "warnings": [
+        "Any concerning patterns or things to avoid"
+    ],
+    "encouragement": "Motivational message based on their situation"
+}"""
+
+        user_message = f"""Based on this user's financial profile, provide personalized credit score improvement insights:
+
+{context}
+
+Generate 4-5 priority actions ranked by impact. Be specific with numbers and timelines. Consider their EMI burden of {emi_to_income_ratio:.1f}% and savings rate of {savings_rate:.1f}%.
+"""
+
+        messages = [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=user_message)
+        ]
+        
+        logger.info(f"Generating AI credit insights for user {current_user['id']}")
+        
+        response = llm.invoke(messages)
+        ai_response = response.content.strip()
+        
+        # Parse JSON response
+        try:
+            # Try to extract JSON from the response
+            import re
+            json_match = re.search(r'\{[\s\S]*\}', ai_response)
+            if json_match:
+                insights = json.loads(json_match.group())
+            else:
+                raise ValueError("No JSON found in response")
+        except (json.JSONDecodeError, ValueError) as e:
+            logger.warning(f"Failed to parse AI response as JSON: {e}")
+            # Fallback to structured response
+            insights = {
+                "overall_assessment": f"Your credit score of {credit_score} indicates {'good' if credit_score >= 700 else 'fair' if credit_score >= 650 else 'needs improvement'} credit health.",
+                "score_category": "Good" if credit_score >= 700 else "Fair" if credit_score >= 650 else "Poor",
+                "priority_actions": [
+                    {
+                        "category": "Payment History",
+                        "title": "Maintain 100% On-Time Payments",
+                        "description": "Set up auto-pay for all EMIs and credit card bills. Payment history is 35% of your score.",
+                        "impact": "High",
+                        "timeline": "Immediate",
+                        "expected_score_boost": "15-25 points in 6 months"
+                    },
+                    {
+                        "category": "Credit Utilization",
+                        "title": "Keep Credit Card Usage Below 30%",
+                        "description": f"Your current EMI-to-income ratio is {emi_to_income_ratio:.1f}%. Aim to keep total credit utilization under 30%.",
+                        "impact": "High",
+                        "timeline": "1-3 months",
+                        "expected_score_boost": "10-20 points"
+                    },
+                    {
+                        "category": "EMI Discipline",
+                        "title": "Optimize Your EMI Burden",
+                        "description": f"With ₹{existing_emis:,} in monthly EMIs, consider prepaying high-interest loans if you have surplus savings.",
+                        "impact": "Medium",
+                        "timeline": "3-6 months",
+                        "expected_score_boost": "5-10 points"
+                    }
+                ],
+                "monthly_checklist": [
+                    "Pay all bills before due date",
+                    "Keep credit card balance under 30% of limit",
+                    "Review credit report for errors",
+                    "Avoid new credit applications"
+                ],
+                "warnings": [
+                    "Avoid closing old credit cards as it reduces credit history length",
+                    "Multiple loan applications in short time can hurt your score"
+                ],
+                "encouragement": "Every small step counts! Consistent financial discipline will steadily improve your credit score over time."
+            }
+        
+        return {
+            "success": True,
+            "insights": insights,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "credit_score": credit_score,
+            "profile_summary": {
+                "emi_to_income_ratio": round(emi_to_income_ratio, 1),
+                "savings_rate": round(savings_rate, 1),
+                "monthly_income": monthly_income,
+                "existing_emis": existing_emis
+            }
+        }
+        
+    except Exception as e:
+        logger.error(f"Error generating AI credit insights: {e}")
+        # Return helpful fallback even on error
+        return {
+            "success": False,
+            "error": str(e),
+            "insights": {
+                "overall_assessment": "Unable to generate personalized insights at this time.",
+                "priority_actions": [
+                    {
+                        "category": "Payment History",
+                        "title": "Always Pay On Time",
+                        "description": "Payment history is the most important factor (35%) in credit scoring.",
+                        "impact": "High",
+                        "timeline": "Immediate",
+                        "expected_score_boost": "15-25 points"
+                    }
+                ],
+                "monthly_checklist": ["Pay all bills on time", "Monitor credit utilization"],
+                "warnings": [],
+                "encouragement": "Keep up good financial habits for a better credit score!"
+            }
+        }
+
+
 @api_router.post("/credit/simulate-month", response_model=SimulateMonthResponse)
 async def simulate_monthly_credit_score(
     request_data: SimulateMonthRequest = SimulateMonthRequest(),
