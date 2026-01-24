@@ -133,17 +133,14 @@ export default function RecommendationCard({ recommendation, onExplain }) {
         )}
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex gap-2 p-4 sm:p-5 bg-stone-50 border-t border-stone-100">
+      {/* Action Button */}
+      <div className="p-4 sm:p-5 bg-stone-50 border-t border-stone-100">
         <button
           onClick={() => onExplain && onExplain(id)}
-          className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm bg-gradient-to-r from-teal-600 to-teal-500 text-white font-medium rounded-xl hover:from-teal-700 hover:to-teal-600 transition-all shadow-sm"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm bg-gradient-to-r from-teal-600 to-teal-500 text-white font-medium rounded-xl hover:from-teal-700 hover:to-teal-600 transition-all shadow-sm"
         >
           View Full Analysis
           <ChevronRight className="w-4 h-4" />
-        </button>
-        <button className="px-4 py-2.5 text-sm border border-stone-200 text-stone-700 font-medium rounded-xl hover:bg-white hover:border-stone-300 transition-all">
-          Compare
         </button>
       </div>
     </div>

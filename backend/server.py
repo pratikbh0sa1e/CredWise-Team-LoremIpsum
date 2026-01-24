@@ -126,6 +126,14 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning(f"WARNING: Could not initialize demo users in database: {e}")
     
+    # Warm up LLM for faster first responses
+    try:
+        from modules.llm_financial_agent import warmup_llm
+        await warmup_llm()
+        logger.info("LLM pre-warming completed")
+    except Exception as e:
+        logger.warning(f"LLM warmup skipped: {e}")
+    
     yield
     
     # Shutdown
