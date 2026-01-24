@@ -236,7 +236,6 @@ class AIStorage:
         }
         
         # Apply pre-filtering if user_id is provided
-        # This is strictly more efficient than a post-$match
         if user_id:
             vector_search_op["filter"] = {"user_id": {"$eq": user_id}}
         
@@ -254,16 +253,19 @@ class AIStorage:
         ]
         
         try:
-            # Note: $vectorSearch score range varies by similarity function (cosine is 0-1)
+            logger.info(f"🔍 Executing Vector Search (User: {user_id}, limit: {limit})")
             cursor = self.db.vector_embeddings.aggregate(pipeline)
             results = await cursor.to_list(length=limit)
             
-            # Additional post-search filtering for relevance if needed
-            # results = [r for r in results if r.get("score", 0) >= 0.6]
+            logger.info(f"✅ Vector search returned {len(results)} results")
+            for i, r in enumerate(results):
+                logger.debug(f"Result {i} score: {r.get('score')}")
             
             return results
         except Exception as e:
-            logger.error(f"Vector search error: {e}")
+            logger.error(f"❌ Vector search error: {e}")
+            if "index not found" in str(e).lower():
+                logger.error("TIP: Ensure your Atlas Vector Search index is named 'vector_index'")
             return []
 
 
