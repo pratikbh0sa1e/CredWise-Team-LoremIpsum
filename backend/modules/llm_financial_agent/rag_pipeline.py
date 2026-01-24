@@ -70,7 +70,10 @@ class RAGPipeline:
                 text += page.extract_text() or ""
             
             if not text.strip():
+                logger.warning(f"⚠️ No text found in PDF: {file_path}")
                 return {"success": False, "error": "No text found in PDF"}
+            
+            logger.info(f"📄 Extracted {len(text)} characters from {file_path}")
             
             # Determine dynamic chunking strategy based on page count
             page_count = len(reader.pages)
@@ -100,12 +103,14 @@ class RAGPipeline:
             
             # Split into chunks
             chunks = dynamic_splitter.split_text(text)
+            logger.info(f"✂️ Split into {len(chunks)} chunks")
             
             # Create embeddings and store
             filename = metadata.get("original_filename", os.path.basename(file_path))
             embeddings_to_store = []
             
             for idx, chunk_text in enumerate(chunks):
+                # logger.info(f"Embedding chunk {idx}...")
                 embedding = self.embeddings.embed_query(chunk_text)
                 embeddings_to_store.append({
                     "user_id": user_id,
@@ -135,7 +140,7 @@ class RAGPipeline:
                 
             await storage.save_document(user_id, filename, len(chunks), metadata=doc_metadata)
             
-            logger.info(f"Processed PDF: {filename}, {len(chunks)} chunks, Strategy: {strategy}")
+            logger.info(f"✅ Processed PDF: {filename}, {len(chunks)} chunks stored.")
             
             return {
                 "success": True,
@@ -145,7 +150,7 @@ class RAGPipeline:
             }
             
         except Exception as e:
-            logger.error(f"PDF processing error: {e}")
+            logger.error(f"❌ PDF processing error: {e}")
             return {"success": False, "error": str(e)}
     
     async def query(
