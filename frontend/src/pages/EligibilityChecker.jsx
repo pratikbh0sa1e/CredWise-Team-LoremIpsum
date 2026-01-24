@@ -8,6 +8,11 @@ import {
   DollarSign,
   User,
   Lightbulb,
+  Sparkles,
+  ShieldCheck,
+  ShieldAlert,
+  Clock,
+  Wallet
 } from "lucide-react";
 import {
   Card,
@@ -25,12 +30,134 @@ import {
   getEligibilityColor,
   safeToFixed,
   safeDivision,
-  safeCalculation,
 } from "../lib/utils";
 import useStore from "../store/useStore";
 import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
 import debug from "../lib/debug";
+import { motion, AnimatePresence } from "framer-motion";
+
+const HolographicEligibilityCard = ({ status, maxAmount, tenure }) => {
+  const getTheme = (s) => {
+    switch (s?.toLowerCase()) {
+      case "eligible":
+        return {
+          gradient: "from-teal-500/20 via-teal-400/10 to-teal-600/20",
+          border: "border-teal-400/30",
+          icon: <ShieldCheck className="w-12 h-12 text-teal-400" />,
+          shadow: "shadow-[0_0_40px_-10px_rgba(45,212,191,0.3)]",
+          titleColor: "text-teal-50",
+          subColor: "text-teal-200/80"
+        };
+      case "partially eligible":
+        return {
+          gradient: "from-orange-500/20 via-orange-400/10 to-orange-600/20",
+          border: "border-orange-400/30",
+          icon: <AlertTriangle className="w-12 h-12 text-orange-400" />,
+          shadow: "shadow-[0_0_40px_-10px_rgba(251,146,60,0.3)]",
+          titleColor: "text-orange-50",
+          subColor: "text-orange-200/80"
+        };
+      case "not eligible":
+        return {
+          gradient: "from-red-500/20 via-red-400/10 to-red-600/20",
+          border: "border-red-400/30",
+          icon: <ShieldAlert className="w-12 h-12 text-red-400" />,
+          shadow: "shadow-[0_0_40px_-10px_rgba(248,113,113,0.3)]",
+          titleColor: "text-red-50",
+          subColor: "text-red-200/80"
+        };
+      default:
+        return {
+          gradient: "from-stone-500/20 via-stone-400/10 to-stone-600/20",
+          border: "border-stone-400/30",
+          icon: <Brain className="w-12 h-12 text-stone-400" />,
+          shadow: "shadow-none",
+          titleColor: "text-stone-50",
+          subColor: "text-stone-300"
+        };
+    }
+  };
+
+  const theme = getTheme(status);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={`relative w-full overflow-hidden rounded-3xl border ${theme.border} bg-stone-900/40 backdrop-blur-xl ${theme.shadow} transition-colors duration-500`}
+    >
+      {/* Dynamic Background Gradient */}
+      <div className={`absolute inset-0 bg-gradient-to-br ${theme.gradient}`} />
+      
+      {/* Holographic Shimmer Effect */}
+      <motion.div
+        animate={{
+          x: ["-100%", "200%"],
+        }}
+        transition={{
+          repeat: Infinity,
+          duration: 3,
+          ease: "linear",
+          repeatDelay: 1,
+        }}
+        className="absolute inset-0 -skew-x-12 bg-gradient-to-r from-transparent via-white/10 to-transparent z-0"
+      />
+
+      <div className="relative z-10 p-8 flex flex-col items-center text-center">
+        {/* Animated Icon */}
+        <motion.div
+          initial={{ scale: 0.8, rotate: -10 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 200, damping: 15 }}
+          className="mb-6 p-4 rounded-full bg-white/5 border border-white/10 shadow-inner backdrop-blur-sm"
+        >
+          {theme.icon}
+        </motion.div>
+
+        {/* Status Text */}
+        <h3 className={`text-4xl font-bold font-heading tracking-tight mb-2 ${theme.titleColor}`}>
+          {status?.replace(/_/g, " ").toUpperCase()}
+        </h3>
+        <p className={`text-sm font-medium tracking-wide uppercase ${theme.subColor}`}>
+          Eligibility Status
+        </p>
+
+        {/* Conditional Details for Eligible Users */}
+        <AnimatePresence>
+          {status?.toLowerCase() === 'eligible' && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-8 w-full grid grid-cols-2 gap-4"
+            >
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+                <div className="flex items-center justify-center space-x-2 text-teal-200 mb-1">
+                  <Wallet className="w-4 h-4" />
+                  <span className="text-xs font-medium uppercase">Approved Amount</span>
+                </div>
+                <p className="text-xl font-bold text-white">
+                  {formatCurrency(maxAmount)}
+                </p>
+              </div>
+              
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+                <div className="flex items-center justify-center space-x-2 text-teal-200 mb-1">
+                  <Clock className="w-4 h-4" />
+                  <span className="text-xs font-medium uppercase">Tenure</span>
+                </div>
+                <p className="text-xl font-bold text-white">
+                  {tenure} Months
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  );
+};
 
 const loanTypes = [
   { value: "personal", label: "Personal Loan", maxAmount: 1000000 },
@@ -339,7 +466,7 @@ export default function EligibilityChecker() {
           <div className="lg:col-span-2 space-y-6">
             {/* Eligibility Result */}
             <Card
-              className={`${eligibilityResult ? getEligibilityColor(eligibilityResult.status) : "bg-stone-50"} border-2`}
+              className={`${eligibilityResult ? getEligibilityColor(eligibilityResult.status) : "bg-stone-50"} border-2 overflow-hidden`}
             >
               <CardHeader>
                 <CardTitle className="flex items-center space-x-2">
@@ -349,40 +476,35 @@ export default function EligibilityChecker() {
               </CardHeader>
               <CardContent>
                 {loading ? (
-                  <div className="text-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-                    <p className="mt-2 text-stone-600">
-                      Analyzing your eligibility...
+                  <div className="text-center py-12">
+                     <div className="relative mx-auto h-16 w-16">
+                        <div className="absolute inset-0 rounded-full border-4 border-teal-100 opacity-25"></div>
+                        <div className="absolute inset-0 rounded-full border-4 border-teal-500 border-t-transparent animate-spin"></div>
+                     </div>
+                    <p className="mt-4 text-stone-600 font-medium">
+                      Analyzing financial profile...
                     </p>
                   </div>
                 ) : eligibilityResult ? (
-                  <div className="space-y-4">
-                    <div className="text-center">
-                      <h3 className="text-2xl font-bold mb-2">
-                        {eligibilityResult.status}
-                      </h3>
-                      {eligibilityResult.eligible && (
-                        <div className="space-y-2">
-                          <p className="text-lg">
-                            Maximum Eligible Amount:{" "}
-                            <span className="font-bold">
-                              {formatCurrency(
-                                eligibilityResult.max_eligible_amount,
-                              )}
-                            </span>
-                          </p>
-                          <p className="text-sm">
-                            Recommended Tenure:{" "}
-                            {eligibilityResult.recommended_tenure} months
-                          </p>
-                        </div>
-                      )}
+                  <div className="space-y-8 pb-4">
+                    <div className="flex justify-center w-full">
+                       {/* Holographic Card Implementation */}
+                       <div className="w-full max-w-md">
+                          <HolographicEligibilityCard 
+                            status={eligibilityResult.status}
+                            maxAmount={eligibilityResult.max_eligible_amount} 
+                            tenure={eligibilityResult.recommended_tenure}
+                          />
+                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-stone-500">
-                    <Brain className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p>Enter your details to check eligibility</p>
+                  <div className="text-center py-12 text-stone-500">
+                    <div className="bg-stone-100 p-6 rounded-full w-24 h-24 mx-auto mb-4 flex items-center justify-center">
+                        <Brain className="h-12 w-12 text-stone-400" />
+                    </div>
+                    <p className="text-lg font-medium">Enter your details to check eligibility</p>
+                    <p className="text-sm">We'll provide a detailed breakdown</p>
                   </div>
                 )}
               </CardContent>
@@ -394,7 +516,7 @@ export default function EligibilityChecker() {
                 {/* Positive Factors */}
                 {eligibilityResult.reasons &&
                   eligibilityResult.reasons.length > 0 && (
-                    <Card>
+                    <Card className={(!eligibilityResult.risk_factors || eligibilityResult.risk_factors.length === 0) ? "md:col-span-2" : ""}>
                       <CardHeader>
                         <CardTitle className="flex items-center space-x-2 text-green-700">
                           <CheckCircle className="h-5 w-5" />
@@ -523,39 +645,6 @@ export default function EligibilityChecker() {
               </CardContent>
             </Card>
 
-            {/* AI Suggestions */}
-            {eligibilityResult &&
-              eligibilityResult.suggestions &&
-              eligibilityResult.suggestions.length > 0 && (
-                <Card className="bg-gradient-to-br from-blue-50 to-purple-50 border-blue-200">
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-2 text-blue-700">
-                      <Lightbulb className="h-5 w-5" />
-                      <span>AI-Powered Recommendations</span>
-                    </CardTitle>
-                    <CardDescription>
-                      Personalized suggestions to improve your eligibility
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {eligibilityResult.suggestions.map(
-                        (suggestion, index) => (
-                          <div
-                            key={index}
-                            className="flex items-start space-x-3 p-3 bg-white rounded-lg border border-blue-200"
-                          >
-                            <Lightbulb className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
-                            <p className="text-sm text-blue-700">
-                              {suggestion}
-                            </p>
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
 
             {/* Quick Actions */}
             <Card>
