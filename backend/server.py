@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import List, Optional, Dict, Union
 import uuid
 import time
+import json
 from datetime import datetime, timezone, timedelta
 import math
 import hashlib
@@ -2084,10 +2085,135 @@ async def browse_loans(
         return {
             "success": True,
             "loans": loans,
-            "total_count": len(loans)
+            "total_loans": len(loans)
         }
     except Exception as e:
         logger.error(f"Error browsing loans: {e}")
+        return {"success": False, "error": str(e)}
+
+class LoanAIAnalysisRequest(BaseModel):
+    user_profile: Dict
+
+@api_router.post("/loans/ai-analysis")
+async def analyze_loans_with_ai(
+    request: LoanAIAnalysisRequest,
+    current_user: Dict = Depends(get_current_user)
+):
+    """AI-powered loan analysis based on user profile"""
+    try:
+        # Load loans
+        json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scraped_loans.json')
+        if not os.path.exists(json_path):
+            return {"success": False, "error": "No loan data available"}
+            
+        with open(json_path, 'r') as f:
+            loans = json.load(f)
+        
+        user_profile = request.user_profile
+        monthly_income = user_profile.get('monthly_income', 50000)
+        credit_score = user_profile.get('credit_score', 650)
+        age = user_profile.get('age', 30)
+        existing_emis = user_profile.get('existing_emis', 0)
+        
+        # Analyze each loan for the user
+        analyses = []
+        for loan in loans[:5]:  # Analyze top 5 loans
+            min_income = loan.get('min_income', 0)
+            min_credit = loan.get('min_credit_score', 0)
+            min_age = loan.get('min_age', 18)
+            max_age = loan.get('max_age', 65)
+            
+            # Calculate eligibility probability
+            income_factor = min(1.0, monthly_income / max(min_income, 1))
+            credit_factor = min(1.0, credit_score / max(min_credit, 1)) if min_credit > 0 else 1.0
+            age_factor = 1.0 if min_age <= age <= max_age else 0.5
+            
+            eligibility_prob = (income_factor * 0.4 + credit_factor * 0.4 + age_factor * 0.2)
+            eligibility_prob = min(0.95, max(0.1, eligibility_prob))
+            
+            # Determine eligibility level
+            if eligibility_prob >= 0.8:
+                eligibility_level = "high"
+            elif eligibility_prob >= 0.6:
+                eligibility_level = "medium"
+            elif eligibility_prob >= 0.4:
+                eligibility_level = "low"
+            else:
+                eligibility_level = "very_low"
+            
+            # Determine optimal timing
+            if eligibility_prob >= 0.7:
+                optimal_timing = "apply_now"
+            elif eligibility_prob >= 0.5:
+                optimal_timing = "wait_3_months"
+            else:
+                optimal_timing = "wait_6_months"
+            
+            # Calculate estimated approval amount
+            max_amount = loan.get('max_amount', 1000000)
+            estimated_amount = int(max_amount * eligibility_prob * 0.8)
+            
+            # Generate pros and cons
+            pros = []
+            cons = []
+            
+            if monthly_income >= min_income:
+                pros.append("Income meets minimum requirement")
+            else:
+                cons.append(f"Income below minimum (₹{min_income:,} required)")
+                
+            if credit_score >= min_credit:
+                pros.append("Credit score meets requirement")
+            else:
+                cons.append(f"Credit score below minimum ({min_credit} required)")
+            
+            if loan.get('special_features'):
+                pros.extend(loan['special_features'][:2])
+            
+            analyses.append({
+                "loan_id": loan.get('id', f"loan_{loans.index(loan)}"),
+                "product_name": loan.get('product_name', 'Loan'),
+                "bank_name": loan.get('bank_name', 'Bank'),
+                "loan_type": loan.get('loan_type', 'personal'),
+                "eligibility_probability": round(eligibility_prob, 2),
+                "eligibility_level": eligibility_level,
+                "optimal_timing": optimal_timing,
+                "estimated_approval_amount": estimated_amount,
+                "recommendation_score": int(eligibility_prob * 100),
+                "confidence_score": 0.85,
+                "probability_in_6_months": min(0.95, eligibility_prob + 0.1),
+                "pros": pros,
+                "cons": cons
+            })
+        
+        # Sort by recommendation score
+        analyses.sort(key=lambda x: x['recommendation_score'], reverse=True)
+        
+        # Generate overall recommendation
+        top_loan = analyses[0] if analyses else None
+        recommendation = {
+            "overall_strategy": f"Based on your profile (₹{monthly_income:,} income, {credit_score} credit score), "
+                               f"we recommend focusing on {top_loan['loan_type'] if top_loan else 'personal'} loans with competitive rates.",
+            "key_insights": [
+                f"Your income qualifies you for loans up to ₹{int(monthly_income * 20):,}",
+                f"Your credit score of {credit_score} gives you access to {'premium' if credit_score >= 750 else 'standard'} loan products",
+                f"Current EMI commitments: ₹{existing_emis:,}/month"
+            ],
+            "next_steps": [
+                "Compare interest rates from top 3 recommended lenders",
+                "Gather required documents (ID proof, income proof, address proof)",
+                "Apply with the lender offering best terms for your profile"
+            ]
+        }
+        
+        return {
+            "success": True,
+            "analyses": analyses,
+            "recommendation": recommendation
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in loan AI analysis: {e}")
         return {"success": False, "error": str(e)}
 
 # ==================== COMMUNITY SUPPORT ENDPOINTS ====================

@@ -25,7 +25,7 @@
       "Good credit score"
     ],
     "url": "https://www.hdfcbank.com/personal/borrow/popular-loans/personal-loan",
-    "scraped_at": "2026-01-23T12:24:41.260017+00:00"
+    "scraped_at": "2026-01-24T02:09:17.839692+00:00"
   },
   {
     "bank_name": "ICICI",
@@ -53,7 +53,7 @@
       "Excellent credit score"
     ],
     "url": "https://www.icicibank.com/personal-banking/loans/personal-loan",
-    "scraped_at": "2026-01-23T12:24:47.029203+00:00"
+    "scraped_at": "2026-01-24T02:09:22.685771+00:00"
   },
   {
     "bank_name": "ICICI",
@@ -81,7 +81,7 @@
       "Clear property title"
     ],
     "url": "https://www.icicibank.com/personal-banking/loans/home-loan",
-    "scraped_at": "2026-01-23T12:24:47.654821+00:00"
+    "scraped_at": "2026-01-24T02:09:22.872620+00:00"
   },
   {
     "bank_name": "SBI",
@@ -109,7 +109,7 @@
       "Stable employment"
     ],
     "url": "https://sbi.co.in/web/personal-banking/loans/personal-loans",
-    "scraped_at": "2026-01-23T12:24:54.057319+00:00"
+    "scraped_at": "2026-01-24T02:09:27.980097+00:00"
   },
   {
     "bank_name": "Axis",
@@ -137,7 +137,7 @@
       "Good credit history"
     ],
     "url": "https://www.axisbank.com/retail/loans/personal-loan",
-    "scraped_at": "2026-01-23T12:25:01.350696+00:00"
+    "scraped_at": "2026-01-24T02:09:30.790227+00:00"
   },
   {
     "bank_name": "Axis",
@@ -165,6 +165,6 @@
       "Property valuation"
     ],
     "url": "https://www.axisbank.com/retail/loans/home-loan",
-    "scraped_at": "2026-01-23T12:25:02.375341+00:00"
+    "scraped_at": "2026-01-24T02:09:31.146941+00:00"
   }
 ]
