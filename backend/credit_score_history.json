@@ -1,0 +1,52 @@
+{
+  "demo-user-1": [
+    {
+      "id": "c37903f9-47a5-4cf3-84e3-779a01a0db58",
+      "user_id": "demo-user-1",
+      "month": "Feb",
+      "opening_score": 300,
+      "emi_status": "PAID",
+      "emi_impact": 10,
+      "utilization_impact": 0,
+      "net_change": 10,
+      "closing_score": 310,
+      "factors": [
+        {
+          "factor": "EMI Discipline",
+          "impact": "+10",
+          "reason": "All EMIs were paid on time this month"
+        },
+        {
+          "factor": "Credit Utilization",
+          "impact": "0",
+          "reason": "Credit usage was moderate (30.0%)"
+        }
+      ],
+      "created_at": "2026-01-24T00:04:00.714098+00:00"
+    },
+    {
+      "id": "003adbd8-abd6-4744-a463-8d6b0306b066",
+      "user_id": "demo-user-1",
+      "month": "Feb",
+      "opening_score": 310,
+      "emi_status": "PAID",
+      "emi_impact": 10,
+      "utilization_impact": 0,
+      "net_change": 10,
+      "closing_score": 320,
+      "factors": [
+        {
+          "factor": "EMI Discipline",
+          "impact": "+10",
+          "reason": "All EMIs were paid on time this month"
+        },
+        {
+          "factor": "Credit Utilization",
+          "impact": "0",
+          "reason": "Credit usage was moderate (30.0%)"
+        }
+      ],
+      "created_at": "2026-01-24T00:04:06.701094+00:00"
+    }
+  ]
+}
