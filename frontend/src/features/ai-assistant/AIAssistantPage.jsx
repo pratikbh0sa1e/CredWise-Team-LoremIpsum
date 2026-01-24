@@ -1,14 +1,26 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Send, Loader2, Bot, User, Sparkles, MessageSquare, Trash2, 
-  Upload, FileText, X, Plus, Clock, MoreVertical, ChevronLeft
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { useAuth } from '../../contexts/AuthContext';
-import { aiAssistantApi } from './api';
-import toast from 'react-hot-toast';
+import React, { useState, useRef, useEffect } from "react";
+import {
+  Send,
+  Loader2,
+  Bot,
+  User,
+  Sparkles,
+  MessageSquare,
+  Trash2,
+  Upload,
+  FileText,
+  X,
+  Plus,
+  Clock,
+  MoreVertical,
+  ChevronLeft,
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { useAuth } from "../../contexts/AuthContext";
+import { aiAssistantApi } from "./api";
+import toast from "react-hot-toast";
 
 // ==================== COMPONENTS ====================
 
@@ -18,39 +30,63 @@ function ChatMessage({ message, isUser, isStreaming }) {
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex gap-3 ${isUser ? 'flex-row-reverse' : ''}`}
+      className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""} group`}
     >
-      <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-        isUser ? 'bg-teal-600' : 'bg-gradient-to-br from-purple-500 to-indigo-600'
-      }`}>
+      <div
+        className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-md ${
+          isUser
+            ? "bg-teal-600"
+            : "bg-gradient-to-br from-purple-500 to-indigo-600"
+        }`}
+      >
         {isUser ? (
           <User className="w-4 h-4 text-white" />
         ) : (
           <Bot className="w-4 h-4 text-white" />
         )}
       </div>
-      
-      <div className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-        isUser 
-          ? 'bg-teal-600 text-white' 
-          : 'bg-white border border-stone-200 text-stone-800 shadow-sm'
-      }`}>
+
+      <div
+        className={`max-w-[75%] rounded-2xl px-4 py-3 shadow-sm hover:shadow-md transition-all duration-200 ${
+          isUser
+            ? "bg-teal-600 text-white shadow-teal-200"
+            : "bg-white border border-stone-200 text-stone-800 shadow-stone-200"
+        }`}
+      >
         {isUser ? (
           <p className="text-sm whitespace-pre-wrap">{message}</p>
         ) : (
           <div className="prose prose-sm prose-stone max-w-none">
-            <ReactMarkdown 
+            <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
-                ul: ({node, ...props}) => <ul className="list-disc list-inside mb-2" {...props} />,
-                ol: ({node, ...props}) => <ol className="list-decimal list-inside mb-2" {...props} />,
-                li: ({node, ...props}) => <li className="text-sm" {...props} />,
-                strong: ({node, ...props}) => <strong className="font-semibold text-stone-900" {...props} />,
-                code: ({node, inline, ...props}) => 
-                  inline 
-                    ? <code className="bg-stone-100 px-1 py-0.5 rounded text-xs" {...props} />
-                    : <code className="block bg-stone-100 p-2 rounded text-xs overflow-x-auto" {...props} />,
+                p: ({ node, ...props }) => (
+                  <p className="mb-2 last:mb-0" {...props} />
+                ),
+                ul: ({ node, ...props }) => (
+                  <ul className="list-disc list-inside mb-2" {...props} />
+                ),
+                ol: ({ node, ...props }) => (
+                  <ol className="list-decimal list-inside mb-2" {...props} />
+                ),
+                li: ({ node, ...props }) => (
+                  <li className="text-sm" {...props} />
+                ),
+                strong: ({ node, ...props }) => (
+                  <strong className="font-semibold text-stone-900" {...props} />
+                ),
+                code: ({ node, inline, ...props }) =>
+                  inline ? (
+                    <code
+                      className="bg-stone-100 px-1 py-0.5 rounded text-xs"
+                      {...props}
+                    />
+                  ) : (
+                    <code
+                      className="block bg-stone-100 p-2 rounded text-xs overflow-x-auto"
+                      {...props}
+                    />
+                  ),
               }}
             >
               {message}
@@ -68,22 +104,24 @@ function ChatMessage({ message, isUser, isStreaming }) {
 // Suggested Prompts Component
 function SuggestedPrompts({ onSelect }) {
   const prompts = [
-    { icon: '💰', text: 'Calculate EMI for ₹10 lakh loan at 10% for 5 years' },
-    { icon: '📊', text: 'How can I improve my credit score?' },
-    { icon: '🏠', text: 'What are the home loan options available?' },
-    { icon: '💡', text: 'Tips for managing personal finances' }
+    { icon: "💰", text: "Calculate EMI for ₹10 lakh loan at 10% for 5 years" },
+    { icon: "📊", text: "How can I improve my credit score?" },
+    { icon: "🏠", text: "What are the home loan options available?" },
+    { icon: "💡", text: "Tips for managing personal finances" },
   ];
-  
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto">
       {prompts.map((prompt, idx) => (
         <button
           key={idx}
           onClick={() => onSelect(prompt.text)}
-          className="flex items-center gap-3 p-3 bg-white/50 border border-stone-200 rounded-xl hover:border-teal-300 hover:bg-teal-50 transition-all text-left group"
+          className="flex items-center gap-3 p-3 bg-white/50 border border-stone-200 rounded-xl hover:border-teal-300 hover:bg-teal-50 transition-all text-left group shadow-sm hover:shadow-md"
         >
           <span className="text-xl">{prompt.icon}</span>
-          <span className="text-sm text-stone-600 group-hover:text-teal-700">{prompt.text}</span>
+          <span className="text-sm text-stone-600 group-hover:text-teal-700">
+            {prompt.text}
+          </span>
         </button>
       ))}
     </div>
@@ -91,18 +129,24 @@ function SuggestedPrompts({ onSelect }) {
 }
 
 // Session List Component - Sidebar
-function SessionList({ sessions, currentSessionId, onSelectSession, onNewChat, onDeleteSession }) {
+function SessionList({
+  sessions,
+  currentSessionId,
+  onSelectSession,
+  onNewChat,
+  onDeleteSession,
+}) {
   const formatDate = (dateStr) => {
-    if (!dateStr) return '';
+    if (!dateStr) return "";
     const date = new Date(dateStr);
     const now = new Date();
     const diffMs = now - date;
     const diffHours = diffMs / (1000 * 60 * 60);
-    
-    if (diffHours < 1) return 'Just now';
+
+    if (diffHours < 1) return "Just now";
     if (diffHours < 24) return `${Math.floor(diffHours)}h ago`;
-    if (diffHours < 48) return 'Yesterday';
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (diffHours < 48) return "Yesterday";
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
   return (
@@ -131,15 +175,15 @@ function SessionList({ sessions, currentSessionId, onSelectSession, onNewChat, o
               key={session.session_id}
               className={`group relative flex items-center gap-2 p-3 rounded-lg cursor-pointer transition-all ${
                 currentSessionId === session.session_id
-                  ? 'bg-teal-100 border border-teal-200'
-                  : 'hover:bg-stone-100'
+                  ? "bg-teal-100 border border-teal-200"
+                  : "hover:bg-stone-100"
               }`}
               onClick={() => onSelectSession(session.session_id)}
             >
               <MessageSquare className="w-4 h-4 text-stone-400 flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-stone-900 truncate">
-                  {session.title || 'New Conversation'}
+                  {session.title || "New Conversation"}
                 </p>
                 <p className="text-xs text-stone-400 flex items-center gap-1">
                   <Clock className="w-3 h-3" />
@@ -189,21 +233,21 @@ function UploadOverlay({ isVisible, progress }) {
                 </div>
                 <div className="absolute inset-0 rounded-full border-4 border-teal-500 border-t-transparent animate-spin" />
               </div>
-              
+
               <h3 className="text-lg font-semibold text-stone-900 mb-2">
                 Processing Document
               </h3>
               <p className="text-sm text-stone-500 text-center mb-4">
-                {progress || 'Extracting text and creating embeddings...'}
+                {progress || "Extracting text and creating embeddings..."}
               </p>
-              
+
               {/* Progress bar */}
               <div className="w-full h-2 bg-stone-200 rounded-full overflow-hidden">
                 <motion.div
                   className="h-full bg-gradient-to-r from-teal-500 to-teal-600"
-                  initial={{ width: '10%' }}
-                  animate={{ width: '90%' }}
-                  transition={{ duration: 8, ease: 'easeInOut' }}
+                  initial={{ width: "10%" }}
+                  animate={{ width: "90%" }}
+                  transition={{ duration: 8, ease: "easeInOut" }}
                 />
               </div>
             </div>
@@ -218,25 +262,25 @@ function UploadOverlay({ isVisible, progress }) {
 
 export default function AIAssistantPage() {
   const { user } = useAuth();
-  
+
   // State
   const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [showUpload, setShowUpload] = useState(false);
   const [documents, setDocuments] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState('');
+  const [uploadProgress, setUploadProgress] = useState("");
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
-  
+
   const messagesContainerRef = useRef(null);
   const inputRef = useRef(null);
 
   // User ID for API calls
-  const userId = user?.id || 'demo-user-1';
+  const userId = user?.id || "demo-user-1";
 
   // Load sessions on mount
   useEffect(() => {
@@ -249,16 +293,21 @@ export default function AIAssistantPage() {
       const result = await aiAssistantApi.getUserSessions(userId);
       if (result.success) {
         setSessions(result.sessions || []);
-        
+
         // Auto-select most recent session ONLY on initial load (not after sending message)
         // and ONLY if there are no current messages being displayed
-        if (!skipAutoSelect && !sessionId && messages.length === 0 && result.sessions?.length > 0) {
+        if (
+          !skipAutoSelect &&
+          !sessionId &&
+          messages.length === 0 &&
+          result.sessions?.length > 0
+        ) {
           const mostRecent = result.sessions[0];
           await selectSession(mostRecent.session_id);
         }
       }
     } catch (error) {
-      console.error('Error loading sessions:', error);
+      console.error("Error loading sessions:", error);
     }
     setIsLoadingHistory(false);
   };
@@ -266,21 +315,21 @@ export default function AIAssistantPage() {
   const selectSession = async (sid) => {
     setSessionId(sid);
     setIsLoadingHistory(true);
-    
+
     try {
       const result = await aiAssistantApi.getSessionHistory(sid);
       if (result.success && result.messages?.length > 0) {
-        const loadedMessages = result.messages.map(msg => ({
-          role: msg.role === 'human' ? 'user' : 'assistant',
+        const loadedMessages = result.messages.map((msg) => ({
+          role: msg.role === "human" ? "user" : "assistant",
           content: msg.content,
-          isStreaming: false
+          isStreaming: false,
         }));
         setMessages(loadedMessages);
       } else {
         setMessages([]);
       }
     } catch (error) {
-      console.error('Error loading session history:', error);
+      console.error("Error loading session history:", error);
       setMessages([]);
     }
     setIsLoadingHistory(false);
@@ -293,14 +342,15 @@ export default function AIAssistantPage() {
         setDocuments(result.documents || []);
       }
     } catch (error) {
-      console.error('Error loading documents:', error);
+      console.error("Error loading documents:", error);
     }
   };
 
   // Scroll to bottom when messages change
   const scrollToBottom = () => {
     if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+      messagesContainerRef.current.scrollTop =
+        messagesContainerRef.current.scrollHeight;
     }
   };
 
@@ -316,19 +366,19 @@ export default function AIAssistantPage() {
   };
 
   const handleDeleteSession = async (sid) => {
-    if (!confirm('Delete this conversation?')) return;
-    
+    if (!confirm("Delete this conversation?")) return;
+
     try {
       await aiAssistantApi.deleteSession(sid);
-      setSessions(prev => prev.filter(s => s.session_id !== sid));
-      
+      setSessions((prev) => prev.filter((s) => s.session_id !== sid));
+
       if (sessionId === sid) {
         handleNewChat();
       }
-      toast.success('Conversation deleted');
+      toast.success("Conversation deleted");
     } catch (error) {
-      console.error('Error deleting session:', error);
-      toast.error('Failed to delete conversation');
+      console.error("Error deleting session:", error);
+      toast.error("Failed to delete conversation");
     }
   };
 
@@ -336,17 +386,20 @@ export default function AIAssistantPage() {
     if (!input.trim() || isLoading) return;
 
     const userMessage = input.trim();
-    setInput('');
+    setInput("");
     setIsLoading(true);
 
     // Add user message
-    setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
 
     // Add placeholder for AI response
-    setMessages(prev => [...prev, { role: 'assistant', content: '', isStreaming: true }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: "", isStreaming: true },
+    ]);
 
     try {
-      let fullResponse = '';
+      let fullResponse = "";
       let newSessionId = sessionId;
 
       aiAssistantApi.streamChatMessage(
@@ -360,14 +413,14 @@ export default function AIAssistantPage() {
             setSessionId(sid);
           }
           fullResponse += token;
-          setMessages(prev => {
+          setMessages((prev) => {
             const newMessages = [...prev];
             const lastIdx = newMessages.length - 1;
-            if (newMessages[lastIdx]?.role === 'assistant') {
-              newMessages[lastIdx] = { 
-                role: 'assistant', 
+            if (newMessages[lastIdx]?.role === "assistant") {
+              newMessages[lastIdx] = {
+                role: "assistant",
                 content: fullResponse,
-                isStreaming: true 
+                isStreaming: true,
               };
             }
             return newMessages;
@@ -376,14 +429,14 @@ export default function AIAssistantPage() {
         // onEnd
         (sid) => {
           if (sid) setSessionId(sid);
-          setMessages(prev => {
+          setMessages((prev) => {
             const newMessages = [...prev];
             const lastIdx = newMessages.length - 1;
-            if (newMessages[lastIdx]?.role === 'assistant') {
-              newMessages[lastIdx] = { 
-                role: 'assistant', 
+            if (newMessages[lastIdx]?.role === "assistant") {
+              newMessages[lastIdx] = {
+                role: "assistant",
                 content: fullResponse,
-                isStreaming: false 
+                isStreaming: false,
               };
             }
             return newMessages;
@@ -394,32 +447,32 @@ export default function AIAssistantPage() {
         },
         // onError
         (error) => {
-          console.error('Stream error:', error);
-          setMessages(prev => {
+          console.error("Stream error:", error);
+          setMessages((prev) => {
             const newMessages = [...prev];
             const lastIdx = newMessages.length - 1;
-            if (newMessages[lastIdx]?.role === 'assistant') {
-              newMessages[lastIdx] = { 
-                role: 'assistant', 
-                content: 'Sorry, I encountered an error. Please try again.',
-                isStreaming: false 
+            if (newMessages[lastIdx]?.role === "assistant") {
+              newMessages[lastIdx] = {
+                role: "assistant",
+                content: "Sorry, I encountered an error. Please try again.",
+                isStreaming: false,
               };
             }
             return newMessages;
           });
           setIsLoading(false);
-          toast.error('Failed to get response');
-        }
+          toast.error("Failed to get response");
+        },
       );
     } catch (error) {
-      console.error('Error sending message:', error);
+      console.error("Error sending message:", error);
       setIsLoading(false);
-      toast.error('Failed to send message');
+      toast.error("Failed to send message");
     }
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
@@ -429,34 +482,36 @@ export default function AIAssistantPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.endsWith('.pdf')) {
-      toast.error('Only PDF files are supported');
+    if (!file.name.endsWith(".pdf")) {
+      toast.error("Only PDF files are supported");
       return;
     }
 
     setIsUploading(true);
-    setUploadProgress('Uploading document...');
+    setUploadProgress("Uploading document...");
 
     try {
-      setUploadProgress('Extracting text from PDF...');
-      await new Promise(r => setTimeout(r, 500)); // Brief delay for UX
-      
-      setUploadProgress('Creating embeddings...');
+      setUploadProgress("Extracting text from PDF...");
+      await new Promise((r) => setTimeout(r, 500)); // Brief delay for UX
+
+      setUploadProgress("Creating embeddings...");
       const result = await aiAssistantApi.uploadDocument(file, userId);
-      
+
       if (result.success) {
-        setUploadProgress('Done!');
-        await new Promise(r => setTimeout(r, 500));
-        toast.success(`Document uploaded: ${result.chunk_count} chunks processed`);
+        setUploadProgress("Done!");
+        await new Promise((r) => setTimeout(r, 500));
+        toast.success(
+          `Document uploaded: ${result.chunk_count} chunks processed`,
+        );
         loadDocuments();
         setShowUpload(false);
       }
     } catch (error) {
-      console.error('Upload error:', error);
-      toast.error('Failed to upload document');
+      console.error("Upload error:", error);
+      toast.error("Failed to upload document");
     } finally {
       setIsUploading(false);
-      setUploadProgress('');
+      setUploadProgress("");
     }
   };
 
@@ -466,17 +521,19 @@ export default function AIAssistantPage() {
       {/* Upload Loading Overlay */}
       <UploadOverlay isVisible={isUploading} progress={uploadProgress} />
 
-      <div className="flex h-screen">
+      <div className="flex h-[calc(100vh-64px)]">
+        {" "}
+        {/* Account for navbar height */}
         {/* Sidebar */}
         <AnimatePresence>
           {isSidebarOpen && (
             <motion.div
               initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 280, opacity: 1 }}
+              animate={{ width: 320, opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
-              className="bg-white border-r border-stone-200 flex-shrink-0 overflow-hidden"
+              className="bg-white border-r border-stone-200 flex-shrink-0 overflow-hidden shadow-lg"
             >
-              <div className="h-full w-[280px]">
+              <div className="h-full w-[320px]">
                 {/* Sidebar Header */}
                 <div className="p-4 border-b border-stone-200 bg-gradient-to-r from-teal-600 to-teal-700">
                   <div className="flex items-center gap-2">
@@ -485,11 +542,13 @@ export default function AIAssistantPage() {
                     </div>
                     <div>
                       <h1 className="font-bold text-white">CredWise AI</h1>
-                      <p className="text-xs text-teal-100">Financial Assistant</p>
+                      <p className="text-xs text-teal-100">
+                        Financial Assistant
+                      </p>
                     </div>
                   </div>
                 </div>
-                
+
                 <SessionList
                   sessions={sessions}
                   currentSessionId={sessionId}
@@ -501,43 +560,42 @@ export default function AIAssistantPage() {
             </motion.div>
           )}
         </AnimatePresence>
-
         {/* Main Chat Area */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* Header */}
-          <div className="bg-white border-b border-stone-200 px-4 py-3 flex items-center justify-between">
+          <div className="bg-white border-b border-stone-200 px-4 py-3 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                 className="p-2 hover:bg-stone-100 rounded-lg transition-colors"
               >
-                <ChevronLeft className={`w-5 h-5 text-stone-600 transition-transform ${!isSidebarOpen ? 'rotate-180' : ''}`} />
+                <ChevronLeft
+                  className={`w-5 h-5 text-stone-600 transition-transform ${!isSidebarOpen ? "rotate-180" : ""}`}
+                />
               </button>
               <div>
                 <h2 className="font-semibold text-stone-900">
-                  {sessionId ? 'Chat' : 'New Conversation'}
+                  {sessionId ? "Chat" : "New Conversation"}
                 </h2>
                 <p className="text-xs text-stone-500">
-                  Ask about loans, EMI, credit score, or upload documents for analysis
+                  Ask about loans, EMI, credit score, or upload documents for
+                  analysis
                 </p>
               </div>
             </div>
-            
+
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setShowUpload(!showUpload)}
                 className={`relative flex items-center gap-2 px-3 py-2 rounded-lg font-medium text-sm transition-all duration-300 ${
-                  showUpload 
-                    ? 'bg-teal-600 text-white shadow-lg' 
-                    : 'bg-gradient-to-r from-teal-500 to-teal-600 text-white hover:shadow-lg hover:scale-105'
+                  showUpload
+                    ? "bg-teal-600 text-white shadow-lg"
+                    : "bg-gradient-to-r from-teal-500 to-teal-600 text-white hover:shadow-lg hover:scale-105"
                 }`}
                 title="Upload document for AI analysis"
               >
                 <Upload className="w-4 h-4" />
                 <span className="hidden sm:inline">Upload PDF</span>
-                {!showUpload && (
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-yellow-400 rounded-full animate-ping" />
-                )}
               </button>
             </div>
           </div>
@@ -547,7 +605,7 @@ export default function AIAssistantPage() {
             {showUpload && (
               <motion.div
                 initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
+                animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 className="overflow-hidden"
               >
@@ -560,39 +618,56 @@ export default function AIAssistantPage() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className="font-bold text-white text-lg">Document Analysis</h3>
+                          <h3 className="font-bold text-white text-lg">
+                            Document Analysis
+                          </h3>
                           <span className="px-2 py-0.5 bg-yellow-400 text-yellow-900 text-xs font-bold rounded-full animate-pulse">
                             ✨ AI Powered
                           </span>
                         </div>
-                        <p className="text-teal-100 text-sm">Upload PDFs and ask questions about your documents</p>
+                        <p className="text-teal-100 text-sm">
+                          Upload PDFs and ask questions about your documents
+                        </p>
                       </div>
                     </div>
-                    <button 
-                      onClick={() => setShowUpload(false)} 
+                    <button
+                      onClick={() => setShowUpload(false)}
                       className="p-1 hover:bg-white/20 rounded-lg transition-colors"
                     >
                       <X className="w-5 h-5 text-white" />
                     </button>
                   </div>
-                  
+
                   {/* Upload Area */}
                   <label className="group relative flex flex-col items-center justify-center w-full h-36 bg-white/10 backdrop-blur-sm border-2 border-dashed border-white/40 rounded-xl cursor-pointer hover:bg-white/20 hover:border-white/60 transition-all duration-300">
                     {/* Animated Background Glow */}
                     <div className="absolute inset-0 bg-gradient-to-r from-teal-400/20 via-emerald-400/20 to-teal-400/20 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                    
+
                     <div className="relative z-10 flex flex-col items-center">
                       <motion.div
                         animate={{ y: [0, -5, 0] }}
-                        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                        transition={{
+                          duration: 2,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                        }}
                         className="w-14 h-14 bg-white rounded-xl flex items-center justify-center mb-3 shadow-lg group-hover:shadow-xl transition-shadow"
                       >
                         <Upload className="w-7 h-7 text-teal-600" />
                       </motion.div>
-                      <p className="text-white font-medium mb-1">Drop your PDF here or click to browse</p>
-                      <p className="text-teal-100 text-sm">Supports financial statements, reports, loan documents</p>
+                      <p className="text-white font-medium mb-1">
+                        Drop your PDF here or click to browse
+                      </p>
+                      <p className="text-teal-100 text-sm">
+                        Supports financial statements, reports, loan documents
+                      </p>
                     </div>
-                    <input type="file" className="hidden" accept=".pdf" onChange={handleFileUpload} />
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept=".pdf"
+                      onChange={handleFileUpload}
+                    />
                   </label>
 
                   {/* Features List */}
@@ -614,10 +689,15 @@ export default function AIAssistantPage() {
                   {/* Uploaded Documents */}
                   {documents.length > 0 && (
                     <div className="mt-4 pt-4 border-t border-white/20">
-                      <p className="text-teal-100 text-xs mb-2 font-medium">Your Uploaded Documents:</p>
+                      <p className="text-teal-100 text-xs mb-2 font-medium">
+                        Your Uploaded Documents:
+                      </p>
                       <div className="flex flex-wrap gap-2">
                         {documents.map((doc, idx) => (
-                          <span key={idx} className="text-sm bg-white/20 backdrop-blur-sm text-white px-3 py-1.5 rounded-full flex items-center gap-2 hover:bg-white/30 transition-colors">
+                          <span
+                            key={idx}
+                            className="text-sm bg-white/20 backdrop-blur-sm text-white px-3 py-1.5 rounded-full flex items-center gap-2 hover:bg-white/30 transition-colors"
+                          >
                             <FileText className="w-3.5 h-3.5" />
                             {doc.filename}
                           </span>
@@ -631,8 +711,8 @@ export default function AIAssistantPage() {
           </AnimatePresence>
 
           {/* Messages Area */}
-          <div 
-            ref={messagesContainerRef} 
+          <div
+            ref={messagesContainerRef}
             className="flex-1 overflow-y-auto p-6 space-y-4"
           >
             {isLoadingHistory ? (
@@ -648,7 +728,8 @@ export default function AIAssistantPage() {
                   How can I help you today?
                 </h3>
                 <p className="text-sm text-stone-500 mb-8 max-w-md">
-                  I'm your AI financial assistant. Ask me about loans, EMI calculations, credit scores, or upload documents for analysis.
+                  I'm your AI financial assistant. Ask me about loans, EMI
+                  calculations, credit scores, or upload documents for analysis.
                 </p>
                 <SuggestedPrompts onSelect={(text) => setInput(text)} />
               </div>
@@ -658,7 +739,7 @@ export default function AIAssistantPage() {
                   <ChatMessage
                     key={idx}
                     message={msg.content}
-                    isUser={msg.role === 'user'}
+                    isUser={msg.role === "user"}
                     isStreaming={msg.isStreaming}
                   />
                 ))}
@@ -667,8 +748,8 @@ export default function AIAssistantPage() {
           </div>
 
           {/* Input Area */}
-          <div className="border-t border-stone-200 p-4 bg-white">
-            <div className="max-w-4xl mx-auto flex items-end gap-3">
+          <div className="border-t border-stone-200 px-3 py-3 bg-white shadow-lg backdrop-blur-sm">
+            <div className="max-w-3xl mx-auto flex items-end gap-3">
               <div className="flex-1 relative">
                 <textarea
                   ref={inputRef}
@@ -678,7 +759,7 @@ export default function AIAssistantPage() {
                   placeholder="Ask about loans, EMI, credit score, or financial advice..."
                   className="w-full resize-none rounded-xl border border-stone-300 bg-stone-50 px-4 py-3 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent focus:bg-white transition-all"
                   rows={1}
-                  style={{ minHeight: '48px', maxHeight: '120px' }}
+                  style={{ minHeight: "44px", maxHeight: "100px" }}
                 />
               </div>
               <button
@@ -693,7 +774,7 @@ export default function AIAssistantPage() {
                 )}
               </button>
             </div>
-            <p className="text-xs text-stone-400 mt-2 text-center">
+            <p className="text-xs text-stone-400 mt-2 mb-1 text-center">
               Press Enter to send • Shift+Enter for new line
             </p>
           </div>
