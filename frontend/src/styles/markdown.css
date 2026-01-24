@@ -70,7 +70,9 @@
   padding: 0.125rem 0.25rem;
   border-radius: 0.25rem;
   font-size: 0.875rem;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+  font-family:
+    ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo,
+    monospace;
 }
 
 .community-markdown pre {
@@ -120,6 +122,18 @@
 .community-markdown ul,
 .community-markdown ol {
   color: #000000 !important; /* FORCE BLACK TEXT FOR ALL MESSAGES */
+}
+
+/* AI Explanation specific styling */
+.ai-explanation,
+.ai-explanation * {
+  color: #0f766e !important; /* Teal text for AI explanations */
+}
+
+.ai-explanation strong,
+.ai-explanation b {
+  color: #0f766e !important; /* Teal bold text */
+  font-weight: 700 !important;
 }
 
 .community-markdown h1,
@@ -197,50 +211,50 @@
   .community-markdown {
     color: #f9fafb;
   }
-  
+
   .community-markdown h1,
   .community-markdown h2,
   .community-markdown h3 {
     color: #f9fafb;
   }
-  
+
   .community-markdown h2 {
     color: #60a5fa; /* Light blue for dark mode */
   }
-  
+
   .community-markdown p,
   .community-markdown li {
     color: #f9fafb;
   }
-  
+
   .community-markdown blockquote {
     background: rgba(55, 65, 81, 0.5);
     color: #d1d5db;
     border-left-color: #60a5fa;
   }
-  
+
   .community-markdown code {
     background: #374151;
     color: #fbbf24;
   }
-  
+
   .community-markdown pre {
     background: #374151;
     border-color: #4b5563;
   }
-  
+
   .community-markdown pre code {
     color: #f9fafb;
   }
-  
+
   .community-markdown strong {
     color: #f9fafb;
   }
-  
+
   .community-markdown a {
     color: #60a5fa;
   }
-  
+
   .community-markdown a:hover {
     color: #93c5fd;
   }
