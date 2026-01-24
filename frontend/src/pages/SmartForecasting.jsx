@@ -417,7 +417,7 @@ const SmartForecasting = () => {
             <BarChart3 className="h-4 w-4" />
             Generate Forecasts
           </Button>
-          <Button onClick={fetchOptimalTiming} disabled={loading} variant="outline" className="flex items-center gap-2">
+          {/* <Button onClick={fetchOptimalTiming} disabled={loading} variant="outline" className="flex items-center gap-2">
             <Clock className="h-4 w-4" />
             Find Optimal Timing
           </Button>
@@ -428,7 +428,7 @@ const SmartForecasting = () => {
           <Button onClick={runWhatIfAnalysis} disabled={loading} variant="outline" className="flex items-center gap-2">
             <Lightbulb className="h-4 w-4" />
             What-If Analysis
-          </Button>
+          </Button> */}
         </motion.div>
 
         {/* Main Content */}

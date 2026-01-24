@@ -44,7 +44,7 @@ try:
     from ai_models.recommendation_engine import recommendation_engine
     from ai_models.fraud_detection import fraud_detector
     from ai_models.market_intelligence import market_intelligence
-    from ai_models.eligibility_forecasting import eligibility_forecaster, initialize_eligibility_forecaster, LoanType, ForecastHorizon
+    from ai_models.eligibility_forecasting import eligibility_forecaster, initialize_eligibility_forecaster, LoanType, ForecastHorizon, LoanType, ForecastHorizon
     AI_MODELS_AVAILABLE = True
     if IS_PRODUCTION:
         print("SUCCESS: AI models initialized successfully")
@@ -126,6 +126,19 @@ app = FastAPI(
     description="AI-Powered Credit Health & Loan Guidance Platform with Enhanced Authentication",
     lifespan=lifespan
 )
+
+# CORS Configuration
+cors_origins_str = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001')
+cors_origins = [origin.strip() for origin in cors_origins_str.split(',')]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 api_router = APIRouter(prefix="/api")
 
 cors_origins_str = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001')
@@ -633,6 +646,202 @@ async def get_admin_user(current_user: dict = Depends(get_current_user)):
             detail="Admin privileges required"
         )
     return current_user
+
+# ==================== FORECASTING ENDPOINTS ====================
+
+def enhance_user_profile(user_profile: Dict) -> Dict:
+    """Add robust defaults to user profile for AI models"""
+    profile = user_profile.copy()
+    
+    # Financial growth & trends
+    profile.setdefault('income_growth_rate', 0.08)      # 8% annual increase
+    profile.setdefault('expense_trend', 0.05)           # 5% annual increase 
+    profile.setdefault('emi_reduction_timeline', 0)     # No planned payoff
+    profile.setdefault('credit_score_trend', 2)         # +2 points/month default
+    
+    # Market & Stability
+    profile.setdefault('market_rate_trend', -0.1)       # Rates slightly decreasing
+    profile.setdefault('seasonal_factor', 0)            # No seasonal impact
+    profile.setdefault('employment_stability', 2)       # Moderate stability
+    
+    # Core fields safety
+    profile.setdefault('existing_emis', 0)
+    profile.setdefault('monthly_expenses', profile.get('monthly_income', 0) * 0.5)
+    
+    return profile
+
+@api_router.post("/ai/eligibility-forecast")
+async def get_eligibility_forecast(
+    request: EligibilityForecastRequest,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Generate eligibility forecasts"""
+    if not AI_MODELS_AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI forecast models not available"
+        )
+    
+    try:
+        user_profile = enhance_user_profile(request.user_profile)
+        
+        # Convert enums
+        loan_types = None
+        if request.loan_types:
+            loan_types = [LoanType(lt) for lt in request.loan_types]
+            
+        horizons = None
+        if request.horizons:
+            horizons = [ForecastHorizon(h) for h in request.horizons]
+            
+        forecasts = eligibility_forecaster.predict_eligibility_forecast(
+            user_profile, loan_types, horizons
+        )
+        
+        # Serialize response
+        return {
+            "success": True,
+            "forecasts": [
+                {
+                    "loan_type": f.loan_type.value,
+                    "horizon_months": f.horizon_months,
+                    "eligibility_probability": f.eligibility_probability,
+                    "eligibility_status": f.eligibility_status.value,
+                    "max_loan_amount": f.max_loan_amount,
+                    "estimated_interest_rate": f.estimated_interest_rate,
+                    "confidence_score": f.confidence_score,
+                    "key_factors": f.key_factors,
+                    "improvement_potential": f.improvement_potential
+                }
+                for f in forecasts
+            ]
+        }
+    except Exception as e:
+        logger.error(f"Error in eligibility forecast: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/ai/optimal-timing")
+async def get_optimal_timing(
+    request: OptimalTimingRequest,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get optimal timing recommendations"""
+    if not AI_MODELS_AVAILABLE:
+        raise HTTPException(status_code=503, detail="AI models unavailable")
+        
+    try:
+        user_profile = enhance_user_profile(request.user_profile)
+        
+        loan_types = None
+        if request.loan_types:
+            loan_types = [LoanType(lt) for lt in request.loan_types]
+            
+        timings = eligibility_forecaster.find_optimal_timing(
+            user_profile, loan_types
+        )
+        
+        return {
+            "success": True,
+            "optimal_timings": [
+                {
+                    "loan_type": t.loan_type.value,
+                    "optimal_month": t.optimal_month,
+                    "optimal_date": t.optimal_date.isoformat(),
+                    "probability_improvement": t.probability_improvement,
+                    "reasons": t.reasons,
+                    "expected_benefits": t.expected_benefits
+                }
+                for t in timings
+            ]
+        }
+    except Exception as e:
+        logger.error(f"Error in optimal timing: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/ai/improvement-paths")
+async def get_improvement_paths(
+    request: ImprovementPathRequest,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Generate improvement paths"""
+    if not AI_MODELS_AVAILABLE:
+        raise HTTPException(status_code=503, detail="AI models unavailable")
+        
+    try:
+        user_profile = enhance_user_profile(request.user_profile)
+        
+        paths = eligibility_forecaster.generate_improvement_paths(
+            user_profile,
+            LoanType(request.target_loan_type),
+            request.target_horizon
+        )
+        
+        return {
+            "success": True,
+            "improvement_paths": [
+                {
+                    "factor": p.factor,
+                    "current_value": p.current_value,
+                    "target_value": p.target_value,
+                    "timeline_months": p.timeline_months,
+                    "impact_on_eligibility": p.impact_on_eligibility,
+                    "action_items": p.action_items
+                }
+                for p in paths
+            ]
+        }
+    except Exception as e:
+        logger.error(f"Error generating improvement paths: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/ai/what-if-scenarios")
+async def analyze_what_if_scenarios(
+    request: WhatIfScenarioRequest,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Analyze what-if scenarios"""
+    if not AI_MODELS_AVAILABLE:
+        raise HTTPException(status_code=503, detail="AI models unavailable")
+        
+    try:
+        user_profile = enhance_user_profile(request.user_profile)
+        
+        results = eligibility_forecaster.analyze_what_if_scenarios(
+            user_profile, request.scenarios
+        )
+        
+        return {
+            "success": True,
+            "scenarios": [
+                {
+                    "scenario_name": s.scenario_name,
+                    "changes": s.changes,
+                    "improvement_summary": s.improvement_summary,
+                    "forecasts": [
+                        {
+                            "loan_type": f.loan_type.value,
+                            "horizon_months": f.horizon_months,
+                            "eligibility_probability": f.eligibility_probability,
+                            "eligibility_status": f.eligibility_status.value,
+                            "max_loan_amount": f.max_loan_amount
+                        }
+                        for f in s.forecasts
+                    ]
+                }
+                for s in results
+            ]
+        }
+    except Exception as e:
+        logger.error(f"Error analyzing scenarios: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
 
 # ==================== HELPER FUNCTIONS ====================
 
@@ -3127,6 +3336,18 @@ except ImportError as e:
 except Exception as e:
     logger.error(f"Error integrating v2 routers: {e}")
 
+
+# ==================== ROUTER INTEGRATION ====================
+
+# Include the main API router with all routes
+app.include_router(api_router)
+
+# Integrate v2 feature routers
+try:
+    from api.v2_integration import integrate_v2_routers
+    integrate_v2_routers(app)
+except Exception as e:
+    print(f"⚠️ Could not integrate v2 routers: {e}")
 
 # ==================== SERVER STARTUP ====================
 

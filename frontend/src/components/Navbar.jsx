@@ -46,6 +46,18 @@ const navigation = [
     href: "/smart-forecasting",
     icon: TrendingUp,
   },
+   {
+    name: "AI Recommendations",
+    shortName: "AI Recommendations",
+    href: "/ai-recommendations",
+    icon: Sparkles,
+  },
+  {
+    name: "AI Assistant",
+    shortName: "Assistant",
+    href: "/ai-assistant",
+    icon: Brain,
+  },
   {
     name: "Real Loan Browser",
     shortName: "Real Loans",
@@ -81,18 +93,6 @@ const navigation = [
     shortName: "Compare",
     href: "/loan-comparison",
     icon: GitCompare,
-  },
-  {
-    name: "AI Recommendations",
-    shortName: "AI Reco",
-    href: "/ai-recommendations",
-    icon: Sparkles,
-  },
-  {
-    name: "AI Assistant",
-    shortName: "Assistant",
-    href: "/ai-assistant",
-    icon: Brain,
   },
   {
     name: "Admin Panel",
@@ -133,8 +133,8 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* CENTER: Navigation Links - Scrollable on smaller screens */}
-          <div className="hidden lg:flex lg:gap-x-1 xl:gap-x-2 2xl:gap-x-3 flex-1 justify-center max-w-4xl mx-4 overflow-x-auto scrollbar-hide">
+          {/* CENTER: Navigation Links - Icons expand on hover to show names */}
+          <div className="hidden lg:flex lg:gap-x-1 xl:gap-x-2 flex-1 justify-center max-w-5xl mx-4 overflow-x-auto scrollbar-hide">
             {navigation.map((item) => {
               const Icon = item.icon;
 
@@ -143,19 +143,31 @@ export default function Navbar() {
                 return null;
               }
 
+              const isActive = location.pathname === item.href;
+
               return (
                 <Link
                   key={item.name}
                   to={item.href}
                   className={cn(
-                    "flex items-center justify-center gap-1.5 text-xs xl:text-sm font-medium leading-6 px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 whitespace-nowrap flex-shrink-0",
-                    location.pathname === item.href
+                    "group flex items-center justify-center gap-2 text-sm font-medium leading-6 py-2 px-3 rounded-xl transition-all duration-300 ease-out whitespace-nowrap flex-shrink-0",
+                    isActive
                       ? "text-teal-600 bg-teal-50 shadow-sm"
-                      : "text-stone-600 hover:text-stone-900 hover:bg-stone-50",
+                      : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
                   )}
+                  title={item.name}
                 >
-                  <Icon className="h-4 w-4 flex-shrink-0" />
-                  <span className="hidden xl:block">{item.shortName}</span>
+                  <Icon className={cn(
+                    "h-5 w-5 flex-shrink-0 transition-transform duration-300",
+                    "group-hover:scale-110"
+                  )} />
+                  <span className={cn(
+                    "max-w-0 overflow-hidden opacity-0 transition-all duration-300 ease-out",
+                    "group-hover:max-w-[120px] group-hover:opacity-100",
+                    isActive && "max-w-[120px] opacity-100"
+                  )}>
+                    {item.shortName}
+                  </span>
                 </Link>
               );
             })}
