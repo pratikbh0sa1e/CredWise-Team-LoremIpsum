@@ -54,6 +54,16 @@ except ImportError as e:
     print(f"Current working directory: {os.getcwd()}")
     print(f"Python path: {sys.path}")
 
+# Import Community Service Models
+try:
+    from community_models import (
+        SendMessageRequest, ReplyMessageRequest, VoteMessageRequest, 
+        VoteType, ChannelResponse, MessageResponse
+    )
+    from community_service import get_community_service
+except ImportError as e:
+    print(f"WARNING: Community service modules not found: {e}")
+
 # Database setup with production handling
 try:
     mongo_url = os.environ.get('MONGODB_URL') or os.environ.get('MONGO_URL')
@@ -1858,10 +1868,169 @@ async def detect_fraud(request_data: dict, current_user: dict = Depends(get_curr
             'alerts_by_type': {},
             'high_risk_alerts': [],
             'all_alerts': [],
-            'recommendations': ['Manual review recommended due to system error'],
-            'requires_manual_review': True,
-            'auto_approval_eligible': False
+                'recommendations': ['Manual review recommended due to system error'],
+                'requires_manual_review': True,
+                'auto_approval_eligible': False
+            }
+
+# ==================== REAL LOAN BROWSER ENDPOINTS ====================
+
+@api_router.get("/loans/browse")
+async def browse_loans(
+    category: Optional[str] = None,
+    min_amount: Optional[float] = None,
+    max_amount: Optional[float] = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Browse real loan products from scraped data"""
+    try:
+        json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scraped_loans.json')
+        if not os.path.exists(json_path):
+            return {"success": True, "loans": [], "total_count": 0, "message": "No loan data found"}
+            
+        with open(json_path, 'r') as f:
+            loans = json.load(f)
+            
+        # Filter by category/loan_type if provided
+        if category and category.lower() != "all":
+            # Map frontend category to backend loan_type
+            category_map = {
+                "personal_loan": "personal",
+                "home_loan": "home",
+                "car_loan": "car",
+                "education_loan": "education",
+                "business_loan": "business"
+            }
+            target_type = category_map.get(category, category).lower()
+            loans = [l for l in loans if l.get("loan_type", "").lower() == target_type]
+            
+        # Filter by amount if provided
+        if min_amount:
+            loans = [l for l in loans if l.get("max_amount", float('inf')) >= min_amount]
+            
+        if max_amount:
+            loans = [l for l in loans if l.get("min_amount", 0) <= max_amount]
+            
+        # Add IDs if missing (for frontend keys)
+        for idx, loan in enumerate(loans):
+            if "id" not in loan:
+                loan["id"] = f"loan_{idx}"
+                
+        return {
+            "success": True,
+            "loans": loans,
+            "total_count": len(loans)
         }
+    except Exception as e:
+        logger.error(f"Error browsing loans: {e}")
+        return {"success": False, "error": str(e)}
+
+# ==================== COMMUNITY SUPPORT ENDPOINTS ====================
+
+@api_router.get("/community/channels")
+async def get_channels(current_user: Dict = Depends(get_current_user)):
+    """Get all community channels"""
+    try:
+        service = get_community_service()
+        channels = await service.get_all_channels()
+        return channels
+    except Exception as e:
+        logger.error(f"Error fetching channels: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/community/channels/{channel_id}/messages")
+async def get_channel_messages(
+    channel_id: str,
+    limit: int = 50,
+    before: Optional[str] = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get messages for a channel"""
+    try:
+        service = get_community_service()
+        messages = await service.get_channel_messages(
+            channel_id=channel_id,
+            limit=limit,
+            before=before,
+            current_user_id=current_user["id"]
+        )
+        return messages
+    except Exception as e:
+        logger.error(f"Error fetching messages: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/community/channels/{channel_id}/messages")
+async def send_message(
+    channel_id: str,
+    request: SendMessageRequest,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Send a message to a channel"""
+    try:
+        service = get_community_service()
+        message = await service.send_message(
+            channel_id=channel_id,
+            user_id=current_user["id"],
+            request=request
+        )
+        return message
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error sending message: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/community/messages/{parent_message_id}/reply")
+async def reply_to_message(
+    parent_message_id: str,
+    request: ReplyMessageRequest,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Reply to a message"""
+    try:
+        service = get_community_service()
+        # Adapt ReplyMessageRequest to SendMessageRequest
+        send_request = SendMessageRequest(
+            content=request.content,
+            parent_message_id=parent_message_id,
+            mentions=request.mentions
+        )
+        
+        # We need to find the channel_id from the parent message
+        # For now, let the service handle validation
+        # Ideally, we'd look up the parent message first
+        parent_thread = await service.get_message_thread(parent_message_id) # Getting parent to find channel_id
+        if not parent_thread:
+             raise HTTPException(status_code=404, detail="Parent message not found")
+             
+        message = await service.send_message(
+            channel_id=parent_thread.parent_message.channel_id,
+            user_id=current_user["id"],
+            request=send_request
+        )
+        return message
+    except Exception as e:
+        logger.error(f"Error replying to message: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/community/messages/{message_id}/vote")
+async def vote_message(
+    message_id: str,
+    request: VoteMessageRequest,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Vote on a message"""
+    try:
+        service = get_community_service()
+        message = await service.vote_message(
+            message_id=message_id,
+            user_id=current_user["id"],
+            vote_type=request.vote_type
+        )
+        return message
+    except Exception as e:
+        logger.error(f"Error voting on message: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # ==================== ADMIN ENDPOINTS ====================
 
