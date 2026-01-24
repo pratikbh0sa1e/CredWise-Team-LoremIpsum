@@ -177,6 +177,7 @@ export const apiEndpoints = {
   simulateMonthlyCredit: (data = {}) =>
     api.post("/credit/simulate-month", data),
   simulateCreditImpact: (data) => api.post("/credit/impact-simulation", data),
+  getCreditAIInsights: (data) => api.post("/credit/ai-insights", data),
   getCreditHistory: (userId) => api.get(`/credit/history/${userId}`),
 
   // AI Endpoints (with basic fallbacks)
