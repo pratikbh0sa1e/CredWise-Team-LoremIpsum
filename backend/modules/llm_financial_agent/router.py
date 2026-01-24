@@ -208,6 +208,33 @@ async def delete_session(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class UpdateTitleRequest(BaseModel):
+    """Request model for updating session title."""
+    title: str = Field(..., min_length=1, max_length=200)
+
+
+@router.patch("/session/{session_id}/title")
+async def update_session_title(
+    session_id: str,
+    request: UpdateTitleRequest
+):
+    """
+    Update a session's title.
+    """
+    from .storage import storage
+    
+    try:
+        updated = await storage.update_session_title(session_id, request.title)
+        return {
+            "success": updated,
+            "message": "Title updated" if updated else "Session not found",
+            "title": request.title if updated else None
+        }
+    except Exception as e:
+        logger.error(f"Update session title error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.post("/upload")
 async def upload_document(
     file: UploadFile = File(...),

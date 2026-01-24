@@ -14,7 +14,11 @@ import {
   Clock,
   MoreVertical,
   ChevronLeft,
+  Lightbulb,
+  Pencil,
+  Check,
 } from "lucide-react";
+
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -36,7 +40,7 @@ const ChatMessage = ({ message, isUser, isStreaming }) => {
         className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-md ${
           isUser
             ? "bg-teal-600"
-            : "bg-gradient-to-br from-purple-500 to-indigo-600"
+            : "bg-gradient-to-br from-teal-500 to-teal-600"
         }`}
       >
         {isUser ? (
@@ -57,42 +61,51 @@ const ChatMessage = ({ message, isUser, isStreaming }) => {
           <p className="text-sm whitespace-pre-wrap">{message}</p>
         ) : (
           <div className="prose prose-sm prose-stone max-w-none">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                p: ({ node, ...props }) => (
-                  <p className="mb-2 last:mb-0" {...props} />
-                ),
-                ul: ({ node, ...props }) => (
-                  <ul className="list-disc list-inside mb-2" {...props} />
-                ),
-                ol: ({ node, ...props }) => (
-                  <ol className="list-decimal list-inside mb-2" {...props} />
-                ),
-                li: ({ node, ...props }) => (
-                  <li className="text-sm" {...props} />
-                ),
-                strong: ({ node, ...props }) => (
-                  <strong className="font-semibold text-stone-900" {...props} />
-                ),
-                code: ({ node, inline, ...props }) =>
-                  inline ? (
-                    <code
-                      className="bg-stone-100 px-1 py-0.5 rounded text-xs"
-                      {...props}
-                    />
-                  ) : (
-                    <code
-                      className="block bg-stone-100 p-2 rounded text-xs overflow-x-auto"
-                      {...props}
-                    />
-                  ),
-              }}
-            >
-              {message}
-            </ReactMarkdown>
-            {isStreaming && (
-              <span className="inline-block w-2 h-4 bg-teal-600 animate-pulse ml-1" />
+            {isStreaming && (!message || message.length === 0) ? (
+              <div className="flex items-center gap-2 text-stone-500 py-1">
+                <Loader2 className="w-4 h-4 animate-spin text-teal-500" />
+                <span className="text-sm font-medium animate-pulse">Thinking...</span>
+              </div>
+            ) : (
+              <>
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    p: ({ node, ...props }) => (
+                      <p className="mb-2 last:mb-0" {...props} />
+                    ),
+                    ul: ({ node, ...props }) => (
+                      <ul className="list-disc list-inside mb-2" {...props} />
+                    ),
+                    ol: ({ node, ...props }) => (
+                      <ol className="list-decimal list-inside mb-2" {...props} />
+                    ),
+                    li: ({ node, ...props }) => (
+                      <li className="text-sm" {...props} />
+                    ),
+                    strong: ({ node, ...props }) => (
+                      <strong className="font-semibold text-stone-900" {...props} />
+                    ),
+                    code: ({ node, inline, ...props }) =>
+                      inline ? (
+                        <code
+                          className="bg-stone-100 px-1 py-0.5 rounded text-xs"
+                          {...props}
+                        />
+                      ) : (
+                        <code
+                          className="block bg-stone-100 p-2 rounded text-xs overflow-x-auto"
+                          {...props}
+                        />
+                      ),
+                  }}
+                >
+                  {message}
+                </ReactMarkdown>
+                {isStreaming && (
+                  <span className="inline-block w-2 h-4 bg-teal-600 animate-pulse ml-1 align-middle" />
+                )}
+              </>
             )}
           </div>
         )}
@@ -128,14 +141,19 @@ function SuggestedPrompts({ onSelect }) {
   );
 }
 
-// Session List Component - Sidebar
+// Session List Component - Theme Aligned (Teal + Stone)
 function SessionList({
   sessions,
   currentSessionId,
   onSelectSession,
   onNewChat,
   onDeleteSession,
+  onUpdateTitle,
 }) {
+  const [editingSessionId, setEditingSessionId] = useState(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const editInputRef = useRef(null);
+
   const formatDate = (dateStr) => {
     if (!dateStr) return "";
     const date = new Date(dateStr);
@@ -149,60 +167,161 @@ function SessionList({
     return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
+  const startEditing = (session, e) => {
+    e.stopPropagation();
+    setEditingSessionId(session.session_id);
+    setEditingTitle(session.title || "New Conversation");
+  };
+
+  const cancelEditing = () => {
+    setEditingSessionId(null);
+    setEditingTitle("");
+  };
+
+  const saveTitle = async (sessionId) => {
+    if (editingTitle.trim()) {
+      await onUpdateTitle(sessionId, editingTitle.trim());
+    }
+    cancelEditing();
+  };
+
+  const handleKeyDown = (e, sessionId) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      saveTitle(sessionId);
+    } else if (e.key === "Escape") {
+      cancelEditing();
+    }
+  };
+
+  useEffect(() => {
+    if (editingSessionId && editInputRef.current) {
+      editInputRef.current.focus();
+      editInputRef.current.select();
+    }
+  }, [editingSessionId]);
+
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col bg-white">
       {/* New Chat Button */}
-      <div className="p-3 border-b border-stone-200">
+      <div className="p-4 border-b border-stone-100">
         <button
           onClick={onNewChat}
-          className="w-full flex items-center gap-2 px-4 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl transition-colors font-medium shadow-sm"
+          className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-teal-600 to-teal-500 hover:from-teal-700 hover:to-teal-600 text-white rounded-xl transition-all font-medium shadow-sm hover:shadow-md"
         >
           <Plus className="w-5 h-5" />
           New Chat
         </button>
       </div>
 
+      {/* Section Header */}
+      <div className="px-4 py-3 flex items-center justify-between border-b border-stone-100">
+        <p className="text-sm font-medium text-stone-600 flex items-center gap-2">
+          <MessageSquare className="w-4 h-4 text-teal-600" />
+          Conversations
+        </p>
+        <span className="text-xs text-stone-400 bg-stone-100 px-2 py-0.5 rounded-full">
+          {sessions.length}
+        </span>
+      </div>
+
       {/* Sessions List */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
         {sessions.length === 0 ? (
-          <div className="text-center py-8 text-stone-400">
-            <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No conversations yet</p>
+          <div className="text-center py-12 px-4">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-xl bg-teal-50 flex items-center justify-center">
+              <MessageSquare className="w-7 h-7 text-teal-600" />
+            </div>
+            <p className="text-sm font-medium text-stone-700">No conversations yet</p>
+            <p className="text-xs text-stone-400 mt-1">Start a new chat to get started</p>
           </div>
         ) : (
-          sessions.map((session) => (
-            <div
-              key={session.session_id}
-              className={`group relative flex items-center gap-2 p-3 rounded-lg cursor-pointer transition-all ${
-                currentSessionId === session.session_id
-                  ? "bg-teal-100 border border-teal-200"
-                  : "hover:bg-stone-100"
-              }`}
-              onClick={() => onSelectSession(session.session_id)}
-            >
-              <MessageSquare className="w-4 h-4 text-stone-400 flex-shrink-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-stone-900 truncate">
-                  {session.title || "New Conversation"}
-                </p>
-                <p className="text-xs text-stone-400 flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  {formatDate(session.updated_at)}
-                </p>
-              </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteSession(session.session_id);
-                }}
-                className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-100 rounded transition-all"
-                title="Delete conversation"
+          sessions.map((session) => {
+            const isActive = currentSessionId === session.session_id;
+            const isEditing = editingSessionId === session.session_id;
+            
+            return (
+              <motion.div
+                key={session.session_id}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                onClick={() => !isEditing && onSelectSession(session.session_id)}
+                className={`group flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all ${
+                  isActive
+                    ? "bg-teal-50 border border-teal-200"
+                    : "hover:bg-stone-50 border border-transparent"
+                }`}
               >
-                <Trash2 className="w-4 h-4 text-red-500" />
-              </button>
-            </div>
-          ))
+                {/* Icon */}
+                <div className={`flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center ${
+                  isActive ? 'bg-teal-100' : 'bg-stone-100'
+                }`}>
+                  <MessageSquare className={`w-5 h-5 ${isActive ? 'text-teal-600' : 'text-stone-400'}`} />
+                </div>
+                
+                <div className="flex-1 min-w-0">
+                  {isEditing ? (
+                    <div className="flex items-center gap-1">
+                      <input
+                        ref={editInputRef}
+                        type="text"
+                        value={editingTitle}
+                        onChange={(e) => setEditingTitle(e.target.value)}
+                        onKeyDown={(e) => handleKeyDown(e, session.session_id)}
+                        onBlur={() => saveTitle(session.session_id)}
+                        className="flex-1 text-sm font-medium bg-white border border-teal-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <p className={`text-sm font-medium truncate ${isActive ? 'text-teal-700' : 'text-stone-800'}`}>
+                        {session.title || "New Conversation"}
+                      </p>
+                      <p className="text-xs text-stone-400 flex items-center gap-1 mt-0.5">
+                        <Clock className="w-3 h-3" />
+                        {formatDate(session.updated_at)}
+                      </p>
+                    </>
+                  )}
+                </div>
+                
+                {/* Action Buttons */}
+                {!isEditing && (
+                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all">
+                    {/* Edit Button */}
+                    <button
+                      onClick={(e) => startEditing(session, e)}
+                      className="p-1.5 hover:bg-teal-50 rounded-lg transition-all"
+                      title="Edit title"
+                    >
+                      <Pencil className="w-4 h-4 text-teal-600" />
+                    </button>
+                    {/* Delete Button */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteSession(session.session_id);
+                      }}
+                      className="p-1.5 hover:bg-red-50 rounded-lg transition-all"
+                      title="Delete conversation"
+                    >
+                      <Trash2 className="w-4 h-4 text-red-500" />
+                    </button>
+                  </div>
+                )}
+              </motion.div>
+            );
+          })
         )}
+      </div>
+
+      {/* Footer */}
+      <div className="p-3 border-t border-stone-100">
+        <div className="flex items-center gap-2 px-3 py-2 bg-stone-50 rounded-lg">
+          <Bot className="w-4 h-4 text-teal-600" />
+          <p className="text-xs text-stone-500">AI-powered financial assistant</p>
+        </div>
       </div>
     </div>
   );
@@ -382,6 +501,24 @@ export default function AIAssistantPage() {
     }
   };
 
+  const handleUpdateTitle = async (sid, newTitle) => {
+    try {
+      const result = await aiAssistantApi.updateSessionTitle(sid, newTitle);
+      if (result.success) {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.session_id === sid ? { ...s, title: newTitle } : s
+          )
+        );
+        toast.success("Title updated");
+      }
+    } catch (error) {
+      console.error("Error updating session title:", error);
+      toast.error("Failed to update title");
+    }
+  };
+
+
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
 
@@ -531,12 +668,12 @@ export default function AIAssistantPage() {
               initial={{ width: 0, opacity: 0 }}
               animate={{ width: 320, opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
-              className="bg-white border-r border-stone-200 flex-shrink-0 overflow-hidden shadow-lg"
+              className="bg-white border-r border-stone-200 flex-shrink-0 overflow-hidden shadow-sm"
             >
-              <div className="h-full w-[320px]">
+              <div className="h-full w-[320px] flex flex-col">
                 {/* Sidebar Header */}
-                <div className="p-4 border-b border-stone-200 bg-gradient-to-r from-teal-600 to-teal-700">
-                  <div className="flex items-center gap-2">
+                <div className="p-4 border-b border-stone-100 bg-gradient-to-r from-teal-600 to-teal-500">
+                  <div className="flex items-center gap-3">
                     <div className="p-2 bg-white/20 rounded-lg">
                       <Sparkles className="w-5 h-5 text-white" />
                     </div>
@@ -555,7 +692,9 @@ export default function AIAssistantPage() {
                   onSelectSession={selectSession}
                   onNewChat={handleNewChat}
                   onDeleteSession={handleDeleteSession}
+                  onUpdateTitle={handleUpdateTitle}
                 />
+
               </div>
             </motion.div>
           )}

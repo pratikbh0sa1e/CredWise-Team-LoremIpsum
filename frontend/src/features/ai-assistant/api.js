@@ -120,6 +120,14 @@ export async function deleteSession(sessionId) {
 }
 
 /**
+ * Update a session's title
+ */
+export async function updateSessionTitle(sessionId, title) {
+  const response = await api.patch(`${AI_ASSISTANT_BASE}/session/${sessionId}/title`, { title });
+  return response.data;
+}
+
+/**
  * Upload a document for RAG
  */
 export async function uploadDocument(file, userId = null) {
@@ -159,7 +167,9 @@ export const aiAssistantApi = {
   getSessionHistory,
   getUserSessions,
   deleteSession,
+  updateSessionTitle,
   uploadDocument,
   listDocuments,
   healthCheck
 };
+
