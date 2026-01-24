@@ -4,19 +4,17 @@ import {
   Menu,
   X,
   Brain,
-  User,
   Calculator,
   CheckCircle,
   TrendingUp,
   BarChart3,
-  GitCompare,
   Building2,
   CreditCard,
   MessageSquare,
   LogOut,
   Settings,
   Sparkles,
-  Home,
+  Activity,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import Dock from "./Dock";
@@ -45,6 +43,12 @@ const navigation = [
     shortName: "Forecast",
     href: "/smart-forecasting",
     icon: <TrendingUp size={18} />,
+  },
+  {
+    name: "Credit Impact Simulator",
+    shortName: "Impact Sim",
+    href: "/credit-impact-simulator",
+    icon: <Activity size={18} />,
   },
   {
     name: "AI Recommendations",
@@ -128,7 +132,7 @@ export default function DockNavbar() {
 
           {/* CENTER: Dock Navigation */}
           <div className="hidden lg:flex flex-1 justify-center max-w-4xl mx-4">
-            <div className="relative" style={{ height: '60px' }}>
+            <div className="relative" style={{ height: "60px" }}>
               <Dock
                 items={dockItems}
                 panelHeight={60}

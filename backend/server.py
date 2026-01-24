@@ -3471,6 +3471,165 @@ async def simulate_whatif(request: WhatIfRequest, current_user: dict = Depends(g
 
 # ==================== CREDIT SIMULATION ENDPOINTS ====================
 
+@api_router.post("/credit/impact-simulation", response_model=dict)
+async def simulate_credit_impact(
+    request_data: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Simulate the impact of financial decisions on credit score
+    """
+    try:
+        action_type = request_data.get('action_type')
+        parameters = request_data.get('parameters', {})
+        current_credit_score = request_data.get('current_credit_score', 650)
+        user_profile = request_data.get('user_profile', {})
+        
+        logger.info(f"Credit impact simulation for user {current_user['id']}: {action_type}")
+        
+        # Calculate impact based on action type
+        score_change = 0
+        recovery_months = 0
+        confidence = 85
+        risk_level = "Low"
+        
+        if action_type == "missed_emi":
+            missed_count = parameters.get('missed_count', 1)
+            score_change = -15 * missed_count
+            recovery_months = missed_count * 6
+            risk_level = "High"
+            confidence = 90
+        elif action_type == "timely_payments":
+            payment_months = parameters.get('payment_months', 6)
+            score_change = min(25, payment_months * 2)
+            recovery_months = 0
+            risk_level = "Low"
+            confidence = 85
+        elif action_type == "credit_utilization":
+            current_util = 45  # Assume current utilization
+            new_util = parameters.get('new_utilization', 30)
+            util_diff = new_util - current_util
+            score_change = -util_diff * 0.8
+            recovery_months = abs(util_diff) // 20 * 3 + 1
+            risk_level = "High" if new_util > 70 else "Low"
+        elif action_type == "new_loan":
+            loan_type = parameters.get('loan_type', 'personal')
+            score_change = -5 if loan_type == 'home' else -15
+            recovery_months = 2 if loan_type == 'home' else 4
+            risk_level = "Medium"
+        elif action_type == "card_closure":
+            card_age_years = parameters.get('card_age_years', 3)
+            score_change = -card_age_years * 3
+            recovery_months = card_age_years * 2
+            risk_level = "Medium"
+        elif action_type == "loan_prepayment":
+            prepayment_amount = parameters.get('prepayment_amount', 100000)
+            score_change = min(20, prepayment_amount // 50000)
+            recovery_months = 0
+            risk_level = "Low"
+        elif action_type == "income_change":
+            income_change_percent = parameters.get('income_change_percent', 20)
+            score_change = 10 if income_change_percent > 0 else -5
+            recovery_months = 6 if income_change_percent < 0 else 0
+            risk_level = "High" if income_change_percent < -20 else "Low"
+        elif action_type == "emi_burden_change":
+            emi_change_percent = parameters.get('emi_change_percent', 10)
+            score_change = -emi_change_percent * 0.3
+            recovery_months = 8 if emi_change_percent > 30 else 2
+            risk_level = "High" if emi_change_percent > 30 else "Medium"
+        elif action_type == "tenure_change":
+            new_tenure_months = parameters.get('new_tenure_months', 36)
+            score_change = -5 if new_tenure_months > 36 else 5
+            recovery_months = 2
+            risk_level = "Low"
+        
+        # Calculate new score
+        new_score = max(500, min(850, current_credit_score + score_change))
+        
+        # Generate explanation
+        explanation = generate_credit_impact_explanation(action_type, parameters, score_change)
+        
+        # Determine loan eligibility
+        before_eligibility = "Eligible" if current_credit_score >= 650 else "Partially Eligible" if current_credit_score >= 600 else "Not Eligible"
+        after_eligibility = "Eligible" if new_score >= 650 else "Partially Eligible" if new_score >= 600 else "Not Eligible"
+        
+        return {
+            'success': True,
+            'current_score': current_credit_score,
+            'predicted_score': new_score,
+            'score_change': score_change,
+            'confidence_range': {
+                'min': max(500, new_score - 15),
+                'max': min(850, new_score + 15)
+            },
+            'confidence_percentage': confidence,
+            'risk_level': risk_level,
+            'recovery_timeline': recovery_months,
+            'loan_eligibility': {
+                'before': before_eligibility,
+                'after': after_eligibility
+            },
+            'explanation': explanation,
+            'assumptions': [
+                "Credit score calculation based on industry-standard models",
+                "Individual results may vary based on complete credit history",
+                "Timeline estimates are approximate and depend on overall financial behavior",
+                "Other factors like payment history and credit mix also influence scores"
+            ],
+            'detailed_metrics': {
+                'max_loan_before': current_credit_score * 500,
+                'max_loan_after': new_score * 500,
+                'interest_rate_before': 10 if current_credit_score >= 750 else 12 if current_credit_score >= 650 else 15,
+                'interest_rate_after': 10 if new_score >= 750 else 12 if new_score >= 650 else 15,
+                'risk_level_before': 'LOW' if current_credit_score >= 700 else 'MEDIUM',
+                'risk_level_after': 'LOW' if new_score >= 700 else 'MEDIUM'
+            },
+            'recovery_conditions': [
+                "Make all future payments on time",
+                "Avoid any additional missed payments", 
+                "Consider setting up auto-pay to prevent future misses",
+                "Monitor credit report regularly for accuracy"
+            ] + (["Consider credit counseling for faster recovery"] if recovery_months > 12 else [])
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in credit impact simulation: {e}")
+        raise HTTPException(status_code=500, detail="Failed to simulate credit impact")
+
+def generate_credit_impact_explanation(action_type, params, score_change):
+    """Generate explanation for credit impact simulation"""
+    impact = "positive" if score_change > 0 else "negative" if score_change < 0 else "neutral"
+    
+    # Format action name for display
+    action_names = {
+        "missed_emi": "Missed EMI",
+        "timely_payments": "Timely Payments", 
+        "credit_utilization": "Credit Utilization Change",
+        "new_loan": "New Loan Application",
+        "card_closure": "Credit Card Closure",
+        "loan_prepayment": "Loan Prepayment",
+        "income_change": "Income Change",
+        "emi_burden_change": "EMI Burden Change",
+        "tenure_change": "Loan Tenure Change"
+    }
+    
+    action_display_name = action_names.get(action_type, action_type.replace('_', ' ').title())
+    
+    explanations = {
+        "missed_emi": f"Missing {params.get('missed_count', 1)} EMI payment(s) can significantly damage your credit score as payment history is the most important factor (35% weightage). Each missed payment can reduce your score by 10-20 points.",
+        "timely_payments": f"Consistent on-time payments over {params.get('payment_months', 6)} months demonstrates financial responsibility and gradually improves your credit score. Payment history improvements take time but have lasting positive effects.",
+        "credit_utilization": f"Changing credit utilization to {params.get('new_utilization', 30)}% affects your credit score as utilization ratio accounts for 30% of the score calculation. Keeping utilization below 30% is generally recommended.",
+        "new_loan": f"Taking a new {params.get('loan_type', 'personal')} loan creates a hard inquiry and increases your debt burden temporarily. The impact varies by loan type - home loans typically have less negative impact than personal loans.",
+        "card_closure": f"Closing a {params.get('card_age_years', 3)}-year-old credit card reduces your available credit and can impact your credit history length. Older cards contribute more to your credit age.",
+        "loan_prepayment": f"Making a prepayment of ₹{params.get('prepayment_amount', 100000):,} demonstrates good financial management and can positively impact your credit score by reducing your debt burden.",
+        "income_change": f"A {params.get('income_change_percent', 20)}% change in income affects your debt-to-income ratio, which indirectly influences your creditworthiness and borrowing capacity.",
+        "emi_burden_change": f"Changing your EMI burden by {params.get('emi_change_percent', 10)}% affects your debt-to-income ratio. Higher EMI burden can strain your finances and impact credit score.",
+        "tenure_change": f"Modifying loan tenure to {params.get('new_tenure_months', 36)} months changes your EMI amount and debt profile, which can have a minor impact on your credit score."
+    }
+    
+    base_explanation = explanations.get(action_type, "This action will impact various factors that contribute to your credit score calculation.")
+    return f"**{action_display_name}** typically has a {impact} impact on credit scores. {base_explanation}"
+
 @api_router.post("/credit/simulate-month", response_model=SimulateMonthResponse)
 async def simulate_monthly_credit_score(
     request_data: SimulateMonthRequest = SimulateMonthRequest(),
