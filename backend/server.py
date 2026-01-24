@@ -54,6 +54,8 @@ except ImportError as e:
     print(f"Current working directory: {os.getcwd()}")
     print(f"Python path: {sys.path}")
 
+
+
 # Import Community Service Models
 try:
     from community_models import (
@@ -106,6 +108,7 @@ async def lifespan(app: FastAPI):
         # Set global service instance
         import community_service as cs
         cs.community_service = community_service
+
     
     # Initialize demo users in database if available
     if DATABASE_AVAILABLE:
