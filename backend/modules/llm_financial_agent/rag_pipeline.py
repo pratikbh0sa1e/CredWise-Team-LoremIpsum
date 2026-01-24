@@ -72,8 +72,34 @@ class RAGPipeline:
             if not text.strip():
                 return {"success": False, "error": "No text found in PDF"}
             
+            # Determine dynamic chunking strategy based on page count
+            page_count = len(reader.pages)
+            
+            # Dynamic strategy: Larger documents get larger chunks to maintain context
+            if page_count > 50:
+                dynamic_chunk_size = 2000
+                dynamic_overlap = 200
+                strategy = "large_document"
+            elif page_count > 20:
+                dynamic_chunk_size = 1200
+                dynamic_overlap = 150
+                strategy = "medium_document"
+            else:
+                dynamic_chunk_size = 800  # Default
+                dynamic_overlap = 100
+                strategy = "standard"
+                
+            logger.info(f"Using {strategy} chunking strategy for {page_count} pages (size: {dynamic_chunk_size})")
+            
+            # Create dynamic splitter
+            dynamic_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=dynamic_chunk_size,
+                chunk_overlap=dynamic_overlap,
+                separators=["\n\n", "\n", ".", " ", ""]
+            )
+            
             # Split into chunks
-            chunks = self.text_splitter.split_text(text)
+            chunks = dynamic_splitter.split_text(text)
             
             # Create embeddings and store
             filename = metadata.get("original_filename", os.path.basename(file_path))
@@ -87,21 +113,35 @@ class RAGPipeline:
                     "embedding": embedding,
                     "metadata": {
                         "filename": filename,
-                        "chunk_index": idx
+                        "chunk_index": idx,
+                        "strategy": strategy,
+                        "total_pages": page_count
                     },
                     "created_at": datetime.now(timezone.utc)
                 })
             
             # Store in MongoDB
             stored_count = await storage.store_embeddings(embeddings_to_store)
-            await storage.save_document(user_id, filename, len(chunks))
             
-            logger.info(f"Processed PDF: {filename}, {len(chunks)} chunks")
+            # Save document metadata including strategy info
+            doc_metadata = {
+                "page_count": page_count,
+                "strategy": strategy,
+                "chunk_size": dynamic_chunk_size,
+                "file_size_bytes": len(text)
+            }
+            if metadata:
+                doc_metadata.update(metadata)
+                
+            await storage.save_document(user_id, filename, len(chunks), metadata=doc_metadata)
+            
+            logger.info(f"Processed PDF: {filename}, {len(chunks)} chunks, Strategy: {strategy}")
             
             return {
                 "success": True,
                 "chunk_count": len(chunks),
-                "embeddings_stored": stored_count
+                "embeddings_stored": stored_count,
+                "strategy": strategy
             }
             
         except Exception as e:
