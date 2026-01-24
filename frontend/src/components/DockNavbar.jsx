@@ -128,7 +128,7 @@ export default function DockNavbar() {
 
           {/* CENTER: Dock Navigation */}
           <div className="hidden lg:flex flex-1 justify-center max-w-4xl mx-4">
-            <div className="relative" style={{ height: "60px" }}>
+            <div className="relative" style={{ height: '60px' }}>
               <Dock
                 items={dockItems}
                 panelHeight={60}
