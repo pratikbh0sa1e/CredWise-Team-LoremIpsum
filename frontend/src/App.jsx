@@ -33,7 +33,7 @@ import LoanRecommendationsPage from "./features/loan-recommendations/LoanRecomme
 import AIAssistantPage from "./features/ai-assistant/AIAssistantPage";
 
 // Components
-import Navbar from "./components/Navbar";
+import DockNavbar from "./components/DockNavbar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
@@ -56,12 +56,12 @@ function App() {
               }
             />
 
-            {/* Protected routes with Navbar and Footer */}
+            {/* Protected routes with DockNavbar and Footer */}
             <Route
               path="/dashboard"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <Dashboard />
                   </main>
@@ -74,7 +74,7 @@ function App() {
               path="/profile-setup"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <ProfileSetup />
                   </main>
@@ -87,7 +87,7 @@ function App() {
               path="/emi-calculator"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <EMICalculator />
                   </main>
@@ -100,7 +100,7 @@ function App() {
               path="/eligibility-checker"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <EligibilityChecker />
                   </main>
@@ -113,7 +113,7 @@ function App() {
               path="/what-if-simulator"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <WhatIfSimulator />
                   </main>
@@ -126,7 +126,7 @@ function App() {
               path="/credit-tracker"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <CreditTracker />
                   </main>
@@ -139,7 +139,7 @@ function App() {
               path="/loan-comparison"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <LoanComparison />
                   </main>
@@ -152,7 +152,7 @@ function App() {
               path="/smart-forecasting"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <SmartForecasting />
                   </main>
@@ -165,7 +165,7 @@ function App() {
               path="/real-loan-browser"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <RealLoanBrowser />
                   </main>
@@ -178,7 +178,7 @@ function App() {
               path="/credit-card-browser"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <CreditCardBrowser />
                   </main>
@@ -191,7 +191,7 @@ function App() {
               path="/community-support"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <CommunitySupport />
                   </main>
@@ -204,21 +204,21 @@ function App() {
               path="/admin"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <AdminPanel />
                   </main>
                   <Footer />
                 </ProtectedRoute>
               }
-              />
+            />
 
             {/* v2 Feature: AI Loan Recommendations (F014) */}
             <Route
               path="/ai-recommendations"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <LoanRecommendationsPage />
                   </main>
@@ -232,7 +232,7 @@ function App() {
               path="/ai-assistant"
               element={
                 <ProtectedRoute>
-                  <Navbar />
+                  <DockNavbar />
                   <main className="flex-1">
                     <AIAssistantPage />
                   </main>
