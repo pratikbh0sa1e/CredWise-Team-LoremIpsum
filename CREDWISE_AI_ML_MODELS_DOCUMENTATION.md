@@ -73,6 +73,7 @@ Based on the navigation structure, here's how each feature uses AI/ML:
 | **EMI Calculator**          | None (Pure Math)                              | Mathematical formulas                    | EMI calculations, no AI needed         |
 | **Eligibility Check**       | Eligibility Forecasting                       | Random Forest, Gradient Boosting         | Loan eligibility prediction            |
 | **Smart Forecasting**       | Eligibility Forecasting + Market Intelligence | Time Series, Regression Models           | Multi-horizon predictions              |
+| **Credit Score Tracker**    | Credit Scoring + Time Series Analysis         | Ensemble Models + Trend Analysis         | Credit score monitoring and history    |
 | **Credit Impact Simulator** | Credit Scoring + Fraud Detection              | Rule-based + ML validation               | What-if scenario analysis              |
 | **AI Recommendations**      | Recommendation Engine                         | Collaborative + Content-based filtering  | Personalized financial advice          |
 | **AI Assistant**            | LLM + RAG Pipeline                            | Large Language Models (Groq/Llama)       | Conversational financial guidance      |
@@ -82,17 +83,18 @@ Based on the navigation structure, here's how each feature uses AI/ML:
 
 ## **AI-Powered vs Non-AI Features**
 
-### **🤖 AI-Powered Features (7/10)**
+### **🤖 AI-Powered Features (8/11)**
 
 1. **Dashboard** - Credit scoring and personalized insights
 2. **Eligibility Check** - ML-based eligibility prediction
 3. **Smart Forecasting** - Advanced time series forecasting
-4. **Credit Impact Simulator** - AI-enhanced scenario modeling
-5. **AI Recommendations** - Personalized recommendation engine
-6. **AI Assistant** - LLM-powered conversational AI
-7. **Real Loan Browser** - AI-driven product matching
+4. **Credit Score Tracker** - AI-enhanced credit monitoring and trend analysis
+5. **Credit Impact Simulator** - AI-enhanced scenario modeling
+6. **AI Recommendations** - Personalized recommendation engine
+7. **AI Assistant** - LLM-powered conversational AI
+8. **Real Loan Browser** - AI-driven product matching
 
-### **📊 Non-AI Features (3/10)**
+### **📊 Non-AI Features (3/11)**
 
 1. **EMI Calculator** - Pure mathematical calculations
 2. **Credit Card Finder** - Rule-based filtering (with some AI enhancement)
@@ -746,7 +748,174 @@ def project_future_state(current_state, months):
     }
 ```
 
-## **4.4 Credit Impact Simulator - What-If Analysis**
+## **4.4 Credit Score Tracker - AI-Enhanced Credit Monitoring**
+
+### **AI Models Used**
+
+- **Primary**: Credit Scoring Engine (Time Series Analysis)
+- **Secondary**: Market Intelligence Engine, Trend Analysis
+
+### **How It Works**
+
+1. **Historical Analysis**: Tracks credit score changes over time using time series models
+2. **Factor Breakdown**: Analyzes which factors contribute most to score changes
+3. **Trend Prediction**: Predicts future credit score trajectory based on current behavior
+4. **Personalized Insights**: Provides tailored recommendations for score improvement
+
+### **Mathematical Formula**
+
+```python
+# Credit Score Tracking Algorithm
+def track_credit_score_progression(user_profile, historical_data):
+    # Calculate score trend
+    scores = [entry['score'] for entry in historical_data]
+    months = list(range(len(scores)))
+
+    # Linear regression for trend analysis
+    trend_slope = calculate_trend_slope(months, scores)
+
+    # Volatility analysis
+    score_volatility = np.std(scores) if len(scores) > 1 else 0
+
+    # Factor impact analysis
+    factor_impacts = {}
+    for factor in ['payment_history', 'credit_utilization', 'credit_age']:
+        factor_correlation = calculate_factor_correlation(
+            historical_data, factor, scores
+        )
+        factor_impacts[factor] = factor_correlation
+
+    # Predict next month's score
+    if len(scores) >= 2:
+        # Use exponential smoothing for prediction
+        alpha = 0.3  # Smoothing parameter
+        predicted_score = exponential_smoothing_forecast(scores, alpha)
+    else:
+        predicted_score = scores[-1] if scores else 650
+
+    # Calculate improvement potential
+    current_score = scores[-1] if scores else 650
+    max_potential = calculate_max_score_potential(user_profile)
+    improvement_potential = max_potential - current_score
+
+    return {
+        'current_score': current_score,
+        'trend_slope': trend_slope,
+        'volatility': score_volatility,
+        'factor_impacts': factor_impacts,
+        'predicted_next_month': predicted_score,
+        'improvement_potential': improvement_potential,
+        'score_stability': calculate_score_stability(scores),
+        'recommendations': generate_tracking_recommendations(
+            factor_impacts, trend_slope, current_score
+        )
+    }
+
+# Trend Analysis Formula
+def calculate_trend_slope(months, scores):
+    """Calculate the slope of credit score trend"""
+    if len(months) < 2:
+        return 0
+
+    n = len(months)
+    sum_x = sum(months)
+    sum_y = sum(scores)
+    sum_xy = sum(x * y for x, y in zip(months, scores))
+    sum_x2 = sum(x * x for x in months)
+
+    # Linear regression slope formula
+    slope = (n * sum_xy - sum_x * sum_y) / (n * sum_x2 - sum_x * sum_x)
+    return slope
+
+# Factor Correlation Analysis
+def calculate_factor_correlation(historical_data, factor, scores):
+    """Calculate correlation between factor changes and score changes"""
+    factor_values = []
+
+    for entry in historical_data:
+        factor_value = entry.get('factors', {}).get(factor, 'Unknown')
+
+        # Convert qualitative factors to numerical values
+        if factor_value == 'Excellent': factor_values.append(5)
+        elif factor_value == 'Good': factor_values.append(4)
+        elif factor_value == 'Fair': factor_values.append(3)
+        elif factor_value == 'Poor': factor_values.append(2)
+        else: factor_values.append(3)  # Default to Fair
+
+    if len(factor_values) != len(scores) or len(scores) < 2:
+        return 0
+
+    # Calculate Pearson correlation coefficient
+    correlation = np.corrcoef(factor_values, scores)[0, 1]
+    return correlation if not np.isnan(correlation) else 0
+
+# Score Stability Calculation
+def calculate_score_stability(scores):
+    """Calculate how stable the credit score has been"""
+    if len(scores) < 2:
+        return 1.0  # Perfect stability for single score
+
+    # Calculate coefficient of variation (lower = more stable)
+    mean_score = np.mean(scores)
+    std_score = np.std(scores)
+
+    if mean_score == 0:
+        return 0
+
+    cv = std_score / mean_score
+
+    # Convert to stability score (0-1, higher = more stable)
+    stability = max(0, 1 - (cv * 10))  # Scale CV to 0-1 range
+    return min(1, stability)
+
+# Exponential Smoothing Forecast
+def exponential_smoothing_forecast(scores, alpha):
+    """Predict next score using exponential smoothing"""
+    if len(scores) == 0:
+        return 650
+
+    if len(scores) == 1:
+        return scores[0]
+
+    # Initialize with first score
+    smoothed = scores[0]
+
+    # Apply exponential smoothing
+    for score in scores[1:]:
+        smoothed = alpha * score + (1 - alpha) * smoothed
+
+    # Forecast next period (simple continuation)
+    trend = scores[-1] - scores[-2] if len(scores) >= 2 else 0
+    forecast = smoothed + (alpha * trend)
+
+    # Ensure forecast is within valid range
+    return max(300, min(850, forecast))
+```
+
+### **Output Example**
+
+```json
+{
+  "current_score": 720,
+  "trend_slope": 2.3,
+  "volatility": 12.5,
+  "factor_impacts": {
+    "payment_history": 0.85,
+    "credit_utilization": -0.62,
+    "credit_age": 0.34
+  },
+  "predicted_next_month": 725,
+  "improvement_potential": 80,
+  "score_stability": 0.78,
+  "recommendations": [
+    "Continue excellent payment history",
+    "Reduce credit utilization below 20%",
+    "Maintain existing credit accounts"
+  ]
+}
+```
+
+## **4.5 Credit Impact Simulator - What-If Analysis**
 
 ### **AI Models Used**
 
@@ -858,7 +1027,7 @@ def calculate_simulation_confidence(user_profile, action_type):
     return min(95, max(60, confidence * 100))  # 60-95% range
 ```
 
-## **4.5 AI Recommendations - Personalized Financial Advice**
+## **4.6 AI Recommendations - Personalized Financial Advice**
 
 ### **AI Models Used**
 
@@ -986,7 +1155,7 @@ def calculate_financial_health(user_profile):
     return max(0, min(1, health_score))
 ```
 
-## **4.6 AI Assistant - LLM-Powered Conversational AI**
+## **4.7 AI Assistant - LLM-Powered Conversational AI**
 
 ### **AI Models Used**
 

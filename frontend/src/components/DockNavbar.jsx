@@ -15,6 +15,7 @@ import {
   Settings,
   Sparkles,
   Activity,
+  LineChart,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import Dock from "./Dock";
@@ -43,6 +44,12 @@ const navigation = [
     shortName: "Forecast",
     href: "/smart-forecasting",
     icon: <TrendingUp size={18} />,
+  },
+  {
+    name: "Credit Score Tracker",
+    shortName: "Credit Tracker",
+    href: "/credit-tracker",
+    icon: <LineChart size={18} />,
   },
   {
     name: "Credit Impact Simulator",
