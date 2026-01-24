@@ -23,6 +23,7 @@ import LoanComparison from "./pages/LoanComparison";
 import SmartForecasting from "./pages/SmartForecasting";
 import RealLoanBrowser from "./pages/RealLoanBrowser";
 import CreditCardBrowser from "./pages/CreditCardBrowser";
+import CreditImpactSimulator from "./pages/CreditImpactSimulator";
 import CommunitySupport from "./pages/CommunitySupport";
 import AdminPanel from "./pages/AdminPanel";
 
@@ -181,6 +182,19 @@ function App() {
                   <DockNavbar />
                   <main className="flex-1">
                     <CreditCardBrowser />
+                  </main>
+                  <Footer />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/credit-impact-simulator"
+              element={
+                <ProtectedRoute>
+                  <DockNavbar />
+                  <main className="flex-1">
+                    <CreditImpactSimulator />
                   </main>
                   <Footer />
                 </ProtectedRoute>
