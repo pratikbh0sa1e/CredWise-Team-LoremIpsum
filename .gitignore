@@ -145,8 +145,8 @@ pyproject.toml
 uv.lock
 
 RULES
-checkpointer.py
-nodes.py
-rag_tool.py
-service.py
-thread_store.pyc
+# checkpointer.py
+# nodes.py
+# rag_tool.py
+# service.py
+# thread_store.pyc

@@ -10,8 +10,9 @@ const AI_ASSISTANT_BASE = '/v2/ai-assistant';
 /**
  * Send a chat message (non-streaming)
  */
-export async function sendChatMessage(message, sessionId = null, includeContext = true) {
-  const response = await api.post(`${AI_ASSISTANT_BASE}/chat`, {
+export async function sendChatMessage(message, sessionId = null, userId = null, includeContext = true) {
+  const params = userId ? `?user_id=${userId}` : '';
+  const response = await api.post(`${AI_ASSISTANT_BASE}/chat${params}`, {
     message,
     session_id: sessionId,
     include_context: includeContext
@@ -23,13 +24,16 @@ export async function sendChatMessage(message, sessionId = null, includeContext 
  * Send a chat message with streaming response
  * Returns an EventSource-like interface
  */
-export function streamChatMessage(message, sessionId = null, includeContext = true, onToken, onEnd, onError) {
+export function streamChatMessage(message, sessionId = null, userId = null, includeContext = true, onToken, onEnd, onError) {
   const token = localStorage.getItem('credwise_token');
   
   // Use fetch with ReadableStream for SSE
   // Note: VITE_API_URL already includes /api, but we need to ensure the path is correct
   const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-  fetch(`${baseUrl}${AI_ASSISTANT_BASE}/chat/stream`, {
+  const url = new URL(`${baseUrl}${AI_ASSISTANT_BASE}/chat/stream`);
+  if (userId) url.searchParams.append('user_id', userId);
+
+  fetch(url.toString(), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

@@ -163,28 +163,22 @@ def web_search(query: str) -> str:
 
 
 @tool
-def financial_rag_tool(query: str, session_id: Optional[str] = None) -> str:
+async def financial_rag_tool(query: str, user_id: str = "demo-user-1") -> str:
     """
     Retrieve information from uploaded financial documents.
-    Use this when the user asks about their uploaded documents.
+    Use this when the user asks about the content of their documents.
     
     Args:
         query: Question about the document content
-        session_id: Session ID to filter documents
+        user_id: User ID to filter documents
     
     Returns:
         Relevant document content or error message.
     """
     try:
         from .rag_pipeline import rag_pipeline
-        import asyncio
         
-        # Run async query in sync context
-        loop = asyncio.new_event_loop()
-        result = loop.run_until_complete(
-            rag_pipeline.query(query, user_id=session_id or "demo-user-1")
-        )
-        loop.close()
+        result = await rag_pipeline.query(query, user_id=user_id)
         
         if result.get("found"):
             return result.get("context", "No content found.")
@@ -193,7 +187,34 @@ def financial_rag_tool(query: str, session_id: Optional[str] = None) -> str:
             
     except Exception as e:
         logger.error(f"RAG tool error: {e}")
-        return "I couldn't access your documents. Please try again."
+        return f"I couldn't access your documents. Error: {str(e)}"
+
+
+@tool
+async def list_docs(user_id: str = "demo-user-1") -> str:
+    """
+    List all documents uploaded by the user.
+    Use this when the user asks what documents they have uploaded or if they uploaded anything.
+    
+    Args:
+        user_id: User ID to check documents for
+        
+    Returns:
+        List of filenames or a message stating no documents were found.
+    """
+    try:
+        from .storage import storage
+        docs = await storage.get_user_documents(user_id)
+        
+        if not docs:
+            return "You haven't uploaded any documents yet."
+            
+        doc_list = "\n".join([f"• {doc['filename']} (Uploaded: {doc['upload_date'].strftime('%Y-%m-%d')})" for doc in docs])
+        return f"You have uploaded the following documents:\n{doc_list}"
+        
+    except Exception as e:
+        logger.error(f"List docs error: {e}")
+        return "I couldn't retrieve your document list."
 
 
 # Export all tools as a list
@@ -202,5 +223,6 @@ tools = [
     loan_info,
     credit_guidance,
     web_search,
-    financial_rag_tool
+    financial_rag_tool,
+    list_docs
 ]

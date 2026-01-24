@@ -161,7 +161,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ... (imports)
+try:
+    from modules.llm_financial_agent.router import router as ai_agent_router
+    AI_ROUTER_AVAILABLE = True
+except ImportError as e:
+    logger.warning(f"AI Assistant router not available: {e}")
+    AI_ROUTER_AVAILABLE = False
+
 api_router = APIRouter(prefix="/api")
+
+if AI_ROUTER_AVAILABLE:
+    api_router.include_router(ai_agent_router)
+
 
 cors_origins_str = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001')
 cors_origins = [origin.strip() for origin in cors_origins_str.split(',')]

@@ -46,7 +46,10 @@ async def health():
 
 
 @router.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest):
+async def chat(
+    request: ChatRequest,
+    user_id: str = Query("demo-user-1")
+):
     """
     Send a message and get AI response.
     """
@@ -57,17 +60,17 @@ async def chat(request: ChatRequest):
     
     try:
         # Check for RAG context
-        rag_result = await rag_pipeline.query(request.message, user_id="demo-user-1")
+        rag_result = await rag_pipeline.query(request.message, user_id=user_id)
         
         # Prepare message with context if available
         full_message = request.message
         if rag_result.get("found"):
             context = rag_result.get("context")
             full_message = f"Context from documents:\n{context}\n\nUser question: {request.message}"
-            logger.info(f"Added RAG context ({rag_result.get('chunk_count')} chunks)")
+            logger.info(f"Added RAG context for {user_id}")
         
         # Get response from agent
-        result = await agent_chat(full_message, session_id, user_id="demo-user-1")
+        result = await agent_chat(full_message, session_id, user_id=user_id)
         
         return ChatResponse(
             success=True,
@@ -81,7 +84,10 @@ async def chat(request: ChatRequest):
 
 
 @router.post("/chat/stream")
-async def chat_stream(request: ChatRequest):
+async def chat_stream(
+    request: ChatRequest,
+    user_id: str = Query("demo-user-1")
+):
     """
     Send a message and get streaming AI response.
     """
@@ -93,19 +99,19 @@ async def chat_stream(request: ChatRequest):
             session_id = request.session_id or str(uuid.uuid4())
             
             # Check for RAG context
-            rag_result = await rag_pipeline.query(request.message, user_id="demo-user-1")
+            rag_result = await rag_pipeline.query(request.message, user_id=user_id)
             
             full_message = request.message
             if rag_result.get("found"):
                 context = rag_result.get("context")
                 full_message = f"Context from documents:\n{context}\n\nUser question: {request.message}"
-                logger.info(f"Streaming: Added RAG context")
+                logger.info(f"Streaming: Added RAG context for {user_id}")
             
             # Send session info first
             yield f"data: {json.dumps({'type': 'session', 'session_id': session_id})}\n\n"
             
             # Stream response
-            async for chunk in stream_chat(full_message, session_id, user_id="demo-user-1"):
+            async for chunk in stream_chat(full_message, session_id, user_id=user_id):
                 if chunk.get("type") == "token":
                     yield f"data: {json.dumps({'type': 'token', 'content': chunk.get('content')})}\n\n"
                 elif chunk.get("type") == "end":
