@@ -170,19 +170,24 @@ class AIStorage:
     
     # ==================== DOCUMENT MANAGEMENT ====================
     
-    async def save_document(self, user_id: str, filename: str, chunk_count: int) -> str:
+    async def save_document(self, user_id: str, filename: str, chunk_count: int, metadata: Optional[Dict] = None) -> str:
         """Save document metadata to ai_assistant_documents."""
         await self.initialize()
         
         doc_id = f"{user_id}_{filename}_{datetime.now().timestamp()}"
-        await self.db.ai_assistant_documents.insert_one({
+        document = {
             "doc_id": doc_id,
             "user_id": user_id,
             "filename": filename,
             "chunk_count": chunk_count,
             "upload_date": datetime.now(timezone.utc),
             "processed": True
-        })
+        }
+        
+        if metadata:
+            document["metadata"] = metadata
+            
+        await self.db.ai_assistant_documents.insert_one(document)
         logger.info(f"Saved document: {filename} ({chunk_count} chunks)")
         return doc_id
     
@@ -215,19 +220,28 @@ class AIStorage:
         user_id: Optional[str] = None,
         limit: int = 5
     ) -> List[Dict]:
-        """Vector search in vector_embeddings collection."""
+        """
+        Vector search in vector_embeddings collection.
+        Uses Atlas Vector Search Pre-Filtering for high efficiency.
+        """
         await self.initialize()
         
+        # Base vector search operator
+        vector_search_op = {
+            "index": "vector_index", # Default Atlas Vector Index name
+            "path": "embedding",
+            "queryVector": query_embedding,
+            "numCandidates": limit * 20,
+            "limit": limit
+        }
+        
+        # Apply pre-filtering if user_id is provided
+        # This is strictly more efficient than a post-$match
+        if user_id:
+            vector_search_op["filter"] = {"user_id": {"$eq": user_id}}
+        
         pipeline = [
-            {
-                "$vectorSearch": {
-                    "index": "vector_index_credwise",
-                    "path": "embedding",
-                    "queryVector": query_embedding,
-                    "numCandidates": limit * 10,
-                    "limit": limit
-                }
-            },
+            {"$vectorSearch": vector_search_op},
             {
                 "$project": {
                     "_id": 0,
@@ -236,17 +250,18 @@ class AIStorage:
                     "user_id": 1,
                     "score": {"$meta": "vectorSearchScore"}
                 }
-            },
-            {"$match": {"score": {"$gte": 0.4}}}
+            }
         ]
         
-        # Add user filter after vectorSearch
-        if user_id:
-            pipeline.insert(1, {"$match": {"user_id": user_id}})
-        
         try:
+            # Note: $vectorSearch score range varies by similarity function (cosine is 0-1)
             cursor = self.db.vector_embeddings.aggregate(pipeline)
-            return await cursor.to_list(length=limit)
+            results = await cursor.to_list(length=limit)
+            
+            # Additional post-search filtering for relevance if needed
+            # results = [r for r in results if r.get("score", 0) >= 0.6]
+            
+            return results
         except Exception as e:
             logger.error(f"Vector search error: {e}")
             return []

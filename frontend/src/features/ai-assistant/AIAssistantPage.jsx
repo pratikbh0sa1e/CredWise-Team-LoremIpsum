@@ -542,6 +542,7 @@ export default function AIAssistantPage() {
       aiAssistantApi.streamChatMessage(
         userMessage,
         sessionId,
+        userId,
         true,
         // onToken
         (token, sid) => {
