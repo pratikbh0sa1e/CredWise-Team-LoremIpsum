@@ -369,7 +369,7 @@ const CreditCardBrowser = () => {
                           </div>
                           <Badge variant="outline">{card.bank_name}</Badge>
                         </div>
-                        <CardDescription className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 mt-1.5 text-sm text-muted-foreground">
                           <Badge variant="secondary" className="text-xs">
                             {card.card_type.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
                           </Badge>
@@ -378,7 +378,7 @@ const CreditCardBrowser = () => {
                               Lifetime Free
                             </Badge>
                           )}
-                        </CardDescription>
+                        </div>
                       </CardHeader>
                       <CardContent className="space-y-4">
                         <div className="grid grid-cols-2 gap-4 text-sm">
