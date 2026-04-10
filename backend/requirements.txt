@@ -49,6 +49,12 @@ python-jose[cryptography]>=3.3.0
 passlib[bcrypt]>=1.7.4
 python-multipart>=0.0.9
 
+# Firebase Admin SDK
+firebase-admin>=6.5.0
+
+# Gemini AI
+langchain-google-genai>=2.0.0
+
 # Redis Dependencies
 redis>=5.0.0
 beautifulsoup4==4.14.3
