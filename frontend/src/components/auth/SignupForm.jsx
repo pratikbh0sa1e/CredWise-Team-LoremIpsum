@@ -14,8 +14,10 @@ import { Card } from "../ui/card";
 import ValidatedInput from "../forms/ValidatedInput";
 import { ValidationUtils } from "../../lib/validation";
 import toast from "react-hot-toast";
+import { useRecaptcha } from "../../hooks/useRecaptcha";
 
 const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
+  const getRecaptchaToken = useRecaptcha();
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -129,6 +131,7 @@ const SignupForm = ({ onSignup, onSwitchToLogin, loading }) => {
     setSignupError(""); // Clear previous signup errors
 
     try {
+      const recaptchaToken = await getRecaptchaToken("signup");
       const result = await onSignup(
         formData.email,
         formData.password,

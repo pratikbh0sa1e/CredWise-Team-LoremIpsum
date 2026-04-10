@@ -8,7 +8,7 @@ const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [shouldRedirect, setShouldRedirect] = useState(false);
-  const { login, signup, isAuthenticated } = useAuth();
+  const { login, loginWithGoogle, signup, isAuthenticated } = useAuth();
 
   // Only redirect after a successful login, not immediately when isAuthenticated changes
   useEffect(() => {
@@ -64,6 +64,18 @@ const AuthPage = () => {
       }
 
       return result;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    try {
+      const result = await loginWithGoogle();
+      if (result.success) {
+        setTimeout(() => setShouldRedirect(true), 500);
+      }
     } finally {
       setLoading(false);
     }
@@ -158,6 +170,7 @@ const AuthPage = () => {
           {isLogin ? (
             <LoginForm
               onLogin={handleLogin}
+              onLoginWithGoogle={handleGoogleLogin}
               onSwitchToSignup={() => setIsLogin(false)}
               loading={loading}
             />
