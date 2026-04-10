@@ -67,6 +67,16 @@ try:
 except ImportError as e:
     print(f"WARNING: Community service modules not found: {e}")
 
+# Import cache service
+try:
+    from cache_service import init_cache_service, get_cache_service
+    CACHE_AVAILABLE = True
+except ImportError as e:
+    print(f"WARNING: Cache service not available: {e}")
+    CACHE_AVAILABLE = False
+    def get_cache_service():
+        return None
+
 # Database setup with production handling
 try:
     mongo_url = os.environ.get('MONGODB_URL') or os.environ.get('MONGO_URL')
@@ -92,9 +102,9 @@ async def lifespan(app: FastAPI):
     logger.info(f"AI Models: {'Available' if AI_MODELS_AVAILABLE else 'Basic mode'}")
     
     # Initialize cache service
-    from cache_service import init_cache_service
-    init_cache_service()
-    logger.info("Cache service initialized")
+    if CACHE_AVAILABLE:
+        init_cache_service()
+        logger.info("Cache service initialized")
     
     # Initialize community service
     if DATABASE_AVAILABLE:
@@ -184,18 +194,6 @@ api_router = APIRouter(prefix="/api")
 
 if AI_ROUTER_AVAILABLE:
     api_router.include_router(ai_agent_router)
-
-
-cors_origins_str = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001')
-cors_origins = [origin.strip() for origin in cors_origins_str.split(',')]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 
 # Authentication configuration
@@ -2036,10 +2034,11 @@ async def get_market_intelligence(current_user: dict = Depends(get_current_user)
     try:
         # Check cache first
         cache = get_cache_service()
-        cached_data = await cache.get_market_data()
-        if cached_data:
-            cached_data['cached'] = True
-            return cached_data
+        if cache:
+            cached_data = await cache.get_market_data()
+            if cached_data:
+                cached_data['cached'] = True
+                return cached_data
         
         from ai_models.market_intelligence import MarketIntelligenceEngine
         
@@ -2067,7 +2066,8 @@ async def get_market_intelligence(current_user: dict = Depends(get_current_user)
         }
         
         # Cache the result
-        await cache.cache_market_data(result)
+        if cache:
+            await cache.cache_market_data(result)
         
         return result
         
