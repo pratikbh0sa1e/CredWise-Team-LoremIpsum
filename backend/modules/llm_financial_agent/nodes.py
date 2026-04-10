@@ -33,14 +33,19 @@ async def warmup_llm():
         return True
 
     try:
+        import asyncio
         logger.info(f"🔥 Warming up LLM ({_active_provider})...")
         test_message = HumanMessage(content="Hello")
-        await invoke_with_fallback(llm_with_tools, [test_message])
+        # 10s timeout — don't block startup if API key is missing/wrong
+        await asyncio.wait_for(
+            invoke_with_fallback(llm_with_tools, [test_message]),
+            timeout=10.0
+        )
         _llm_warmed_up = True
         logger.info(f"✅ LLM warmed up ({_active_provider})")
         return True
     except Exception as e:
-        logger.warning(f"⚠️ LLM warmup failed (will work on first request): {e}")
+        logger.warning(f"⚠️ LLM warmup skipped (will work on first request): {e}")
         return False
 
 # System prompt for the financial assistant

@@ -37,8 +37,11 @@ class CacheService:
                     url=upstash_url,
                     token=upstash_token
                 )
-                # Test connection
+                # Test connection with short timeout
+                import socket
+                socket.setdefaulttimeout(3)
                 self.upstash_client.ping()
+                socket.setdefaulttimeout(None)
                 self.is_connected = True
                 logger.info("✅ Connected to Upstash Redis")
                 return
@@ -49,7 +52,12 @@ class CacheService:
         try:
             # Fallback to local Redis
             redis_url = os.environ.get('REDIS_URL', 'redis://localhost:6379')
-            self.redis_client = redis.from_url(redis_url, decode_responses=True)
+            self.redis_client = redis.from_url(
+                redis_url,
+                decode_responses=True,
+                socket_connect_timeout=2,
+                socket_timeout=2
+            )
             self.redis_client.ping()
             self.is_connected = True
             logger.info("✅ Connected to local Redis")
