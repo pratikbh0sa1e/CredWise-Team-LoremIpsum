@@ -9,7 +9,6 @@ import logging
 from typing import Dict, Any, Optional
 
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
-from langchain_groq import ChatGroq
 from dotenv import load_dotenv
 
 from .tools import tools
@@ -17,36 +16,28 @@ from .tools import tools
 load_dotenv()
 logger = logging.getLogger(__name__)
 
-# Initialize LLM
-llm = ChatGroq(
-    api_key=os.environ.get("GROQ_API_KEY"),
-    model="openai/gpt-oss-120b",
-    temperature=0.3,
-)
+# Initialize LLM via factory (Gemini primary, Groq fallback)
+from services.llm_factory import get_llm_with_tools, invoke_with_fallback, LLM_PROVIDER
 
-# LLM with tools bound
-llm_with_tools = llm.bind_tools(tools)
+llm_with_tools, _active_provider = get_llm_with_tools(tools)
+logger.info(f"AI Assistant using provider: {_active_provider}")
 
 # Flag to track if LLM is warmed up
 _llm_warmed_up = False
 
 async def warmup_llm():
-    """
-    Pre-warm the LLM connection to reduce first-query latency.
-    Called on server startup.
-    """
+    """Pre-warm the LLM connection to reduce first-query latency."""
     global _llm_warmed_up
     if _llm_warmed_up:
         logger.info("LLM already warmed up")
         return True
-    
+
     try:
-        logger.info("🔥 Warming up LLM connection...")
-        # Make a simple test call to initialize the connection
+        logger.info(f"🔥 Warming up LLM ({_active_provider})...")
         test_message = HumanMessage(content="Hello")
-        response = llm.invoke([test_message])
+        await invoke_with_fallback(llm_with_tools, [test_message])
         _llm_warmed_up = True
-        logger.info(f"✅ LLM warmed up successfully! Response length: {len(response.content)}")
+        logger.info(f"✅ LLM warmed up ({_active_provider})")
         return True
     except Exception as e:
         logger.warning(f"⚠️ LLM warmup failed (will work on first request): {e}")
@@ -90,8 +81,7 @@ async def chat_node(state: Dict[str, Any], config: Optional[Dict] = None) -> Dic
     all_messages = [system_message] + messages
     
     try:
-        # Use ainvoke for async support
-        response = await llm_with_tools.ainvoke(all_messages, config=config)
+        response = await invoke_with_fallback(llm_with_tools, all_messages, config=config)
         return {"messages": [response]}
         
     except Exception as e:
