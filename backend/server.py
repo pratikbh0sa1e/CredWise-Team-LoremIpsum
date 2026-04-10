@@ -126,6 +126,17 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning(f"WARNING: Could not initialize demo users in database: {e}")
     
+    # Initialize Firebase Auth
+    try:
+        from services.firebase_auth import init_firebase
+        firebase_ok = init_firebase()
+        if firebase_ok:
+            logger.info("Firebase Auth initialized")
+        else:
+            logger.warning("Firebase Auth not available — falling back to local auth only")
+    except Exception as e:
+        logger.warning(f"Firebase init skipped: {e}")
+
     # Warm up LLM for faster first responses
     try:
         from modules.llm_financial_agent import warmup_llm
@@ -1081,6 +1092,98 @@ async def refresh_access_token(token_request: RefreshTokenRequest):
         "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         "user": user_info
     }
+
+# ==================== FIREBASE AUTH ENDPOINT ====================
+
+class FirebaseTokenRequest(BaseModel):
+    id_token: str
+    recaptcha_token: Optional[str] = None
+
+@api_router.post("/auth/firebase-verify", response_model=Token)
+async def firebase_verify(request: FirebaseTokenRequest):
+    """
+    Verify a Firebase ID token and return a CredWise JWT.
+    Supports both email/password and Google Sign-In via Firebase.
+    """
+    from services.firebase_auth import verify_firebase_token, get_or_create_firebase_user
+    from services.recaptcha import verify_recaptcha
+
+    # Verify reCAPTCHA token if provided
+    if request.recaptcha_token:
+        recap = verify_recaptcha(request.recaptcha_token, action="login")
+        if not recap.get("success") and not recap.get("fail_open"):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Bot activity detected. Please try again."
+            )
+
+    decoded = verify_firebase_token(request.id_token)
+    if not decoded:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Firebase token"
+        )
+
+    firebase_user = get_or_create_firebase_user(decoded)
+    email = firebase_user["email"]
+
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Firebase token missing email"
+        )
+
+    # Get or create user in CredWise DB
+    user = await get_user_by_email(email)
+    if not user:
+        # Auto-create user from Firebase profile
+        user_id = str(uuid.uuid4())
+        user = {
+            "id": user_id,
+            "email": email,
+            "full_name": firebase_user["full_name"],
+            "hashed_password": "",  # No password — Firebase manages auth
+            "is_active": True,
+            "is_verified": firebase_user["is_verified"],
+            "is_admin": False,
+            "firebase_uid": firebase_user["firebase_uid"],
+            "provider": firebase_user["provider"],
+            "picture": firebase_user.get("picture", ""),
+            "created_at": datetime.now(timezone.utc),
+            "last_login": datetime.now(timezone.utc),
+            "login_attempts": 0,
+            "locked_until": None,
+        }
+        await create_user(user)
+        logger.info(f"New user created via Firebase: {email}")
+    else:
+        # Update last login and firebase uid
+        await update_user(email, {
+            "last_login": datetime.now(timezone.utc),
+            "firebase_uid": firebase_user["firebase_uid"],
+            "provider": firebase_user["provider"],
+        })
+
+    # Issue CredWise JWT (same as regular login)
+    access_token = create_access_token(data={"sub": email})
+    refresh_token_val = create_refresh_token(data={"sub": email})
+    refresh_tokens[refresh_token_val] = email
+
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token_val,
+        "token_type": "bearer",
+        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "user": {
+            "id": user["id"],
+            "email": user["email"],
+            "full_name": user["full_name"],
+            "is_active": user["is_active"],
+            "is_verified": user.get("is_verified", False),
+            "is_admin": user.get("is_admin", False),
+        }
+    }
+
 
 @api_router.get("/auth/me", response_model=User)
 async def get_current_user_info(current_user: dict = Depends(get_current_user)):
