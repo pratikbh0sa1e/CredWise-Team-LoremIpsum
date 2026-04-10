@@ -79,6 +79,12 @@ venv/
 .venv/
 *.pkl
 
+# Firebase
+backend/firebase-service-account.json
+backend/firebaseConfig.js
+*firebase-service-account*.json
+
+
 # Development tools
 chainlit.md
 .chainlit
