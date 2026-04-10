@@ -92,7 +92,11 @@ class CacheService:
                 return False
                 
             serialized_value = json.dumps(value, default=str)
-            client.setex(key, ttl, serialized_value)
+            # Upstash uses set(key, value, ex=ttl), redis-py uses setex(key, ttl, value)
+            if self.upstash_client:
+                client.set(key, serialized_value, ex=ttl)
+            else:
+                client.setex(key, ttl, serialized_value)
             return True
             
         except Exception as e:
