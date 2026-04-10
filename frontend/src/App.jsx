@@ -1,14 +1,16 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
   Route,
   Navigate,
+  useLocation,
 } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
 // Auth Context
 import { AuthProvider } from "./contexts/AuthContext";
+import { trackPageView } from "./lib/analytics";
 
 // Pages
 import AuthPage from "./pages/AuthPage";
@@ -38,10 +40,20 @@ import DockNavbar from "./components/DockNavbar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
+/** Tracks page views on every route change */
+function RouteTracker() {
+  const location = useLocation();
+  useEffect(() => {
+    trackPageView(location.pathname);
+  }, [location.pathname]);
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <Router>
+        <RouteTracker />
         <div className="min-h-screen bg-background">
           <Routes>
             {/* Public routes */}
