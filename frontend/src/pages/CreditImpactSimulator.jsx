@@ -46,6 +46,7 @@ import useStore from "../store/useStore";
 import { useAuth } from "../contexts/AuthContext";
 import { apiEndpoints } from "../lib/api";
 import debug from "../lib/debug";
+import CreditAdvisorPanel from "../components/CreditAdvisorPanel";
 
 const FINANCIAL_ACTIONS = {
   missed_emi: {
@@ -223,6 +224,11 @@ export default function CreditImpactSimulator() {
   const [aiInsights, setAiInsights] = useState(null);
   const [loadingInsights, setLoadingInsights] = useState(false);
 
+  // Derived simulator inputs for the AI Advisor Panel (updates on every param change)
+  const simulatorInputs = selectedAction
+    ? { action_type: selectedAction, parameters: actionParams }
+    : null;
+
   // Load user profile
   useEffect(() => {
     let isMounted = true;
@@ -263,11 +269,14 @@ export default function CreditImpactSimulator() {
       const savedState = sessionStorage.getItem(SIMULATION_STORAGE_KEY);
       if (savedState) {
         const parsedState = JSON.parse(savedState);
-        if (parsedState.selectedAction) setSelectedAction(parsedState.selectedAction);
+        if (parsedState.selectedAction)
+          setSelectedAction(parsedState.selectedAction);
         if (parsedState.actionParams) setActionParams(parsedState.actionParams);
-        if (parsedState.simulationResult) setSimulationResult(parsedState.simulationResult);
+        if (parsedState.simulationResult)
+          setSimulationResult(parsedState.simulationResult);
         if (parsedState.aiInsights) setAiInsights(parsedState.aiInsights);
-        if (parsedState.currentCreditScore) setCurrentCreditScore(parsedState.currentCreditScore);
+        if (parsedState.currentCreditScore)
+          setCurrentCreditScore(parsedState.currentCreditScore);
         debug.log("Restored simulation state from session storage");
       }
     } catch (error) {
@@ -283,16 +292,29 @@ export default function CreditImpactSimulator() {
         actionParams,
         simulationResult,
         aiInsights,
-        currentCreditScore
+        currentCreditScore,
       };
-      sessionStorage.setItem(SIMULATION_STORAGE_KEY, JSON.stringify(stateToSave));
+      sessionStorage.setItem(
+        SIMULATION_STORAGE_KEY,
+        JSON.stringify(stateToSave),
+      );
     }
-  }, [selectedAction, actionParams, simulationResult, aiInsights, currentCreditScore]);
+  }, [
+    selectedAction,
+    actionParams,
+    simulationResult,
+    aiInsights,
+    currentCreditScore,
+  ]);
 
   // Initialize action parameters when action changes
   useEffect(() => {
     // Only set default params if not already set (to avoid overwriting loaded state)
-    if (selectedAction && FINANCIAL_ACTIONS[selectedAction] && Object.keys(actionParams).length === 0) {
+    if (
+      selectedAction &&
+      FINANCIAL_ACTIONS[selectedAction] &&
+      Object.keys(actionParams).length === 0
+    ) {
       const action = FINANCIAL_ACTIONS[selectedAction];
       const initialParams = {};
       action.params.forEach((param) => {
@@ -544,7 +566,7 @@ export default function CreditImpactSimulator() {
   // Fetch AI-powered credit improvement insights
   const fetchAIInsights = useCallback(async () => {
     if (!userProfile) return;
-    
+
     setLoadingInsights(true);
     try {
       const response = await apiEndpoints.getCreditAIInsights({
@@ -556,14 +578,16 @@ export default function CreditImpactSimulator() {
           age: userProfile.age || 30,
           employment_type: userProfile.employment_type || "salaried",
         },
-        simulation_result: simulationResult ? {
-          action_type: selectedAction,
-          score_change: simulationResult.score_change,
-          predicted_score: simulationResult.predicted_score,
-          risk_level: simulationResult.risk_level,
-        } : null,
+        simulation_result: simulationResult
+          ? {
+              action_type: selectedAction,
+              score_change: simulationResult.score_change,
+              predicted_score: simulationResult.predicted_score,
+              risk_level: simulationResult.risk_level,
+            }
+          : null,
       });
-      
+
       if (response.data?.success || response.data?.insights) {
         setAiInsights(response.data.insights);
         debug.log("AI credit insights fetched:", response.data);
@@ -631,6 +655,10 @@ export default function CreditImpactSimulator() {
         </div>
 
         <div className="space-y-8">
+          {/* Main layout: Simulator (left) + AI Advisor Panel (right) */}
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            {/* Simulator controls — takes 2/3 width on xl */}
+            <div className="xl:col-span-2 space-y-8">
           {/* Simulation Setup - Top & Compact */}
           <Card>
             <CardHeader className="pb-3">
@@ -658,7 +686,10 @@ export default function CreditImpactSimulator() {
                       max={850}
                       className="flex-1"
                     />
-                    <Badge variant="outline" className="text-primary whitespace-nowrap">
+                    <Badge
+                      variant="outline"
+                      className="text-primary whitespace-nowrap"
+                    >
                       {currentCreditScore >= 750
                         ? "Excellent"
                         : currentCreditScore >= 700
@@ -759,7 +790,11 @@ export default function CreditImpactSimulator() {
                     )}
                     Simulate
                   </Button>
-                  <Button variant="outline" onClick={resetSimulation} size="icon">
+                  <Button
+                    variant="outline"
+                    onClick={resetSimulation}
+                    size="icon"
+                  >
                     <Minus className="h-4 w-4" />
                   </Button>
                 </div>
@@ -769,7 +804,6 @@ export default function CreditImpactSimulator() {
 
           {/* Results */}
           <div className="space-y-6">
-
             {loading && (
               <Card>
                 <CardContent className="py-12">
@@ -809,7 +843,7 @@ export default function CreditImpactSimulator() {
                         <Sparkles className="h-5 w-5" />
                         <span>AI Credit Improvement Insights</span>
                       </div>
-                      <Button 
+                      <Button
                         onClick={fetchAIInsights}
                         disabled={loadingInsights}
                         variant="secondary"
@@ -830,119 +864,163 @@ export default function CreditImpactSimulator() {
                       </Button>
                     </CardTitle>
                     <CardDescription className="text-teal-100">
-                      Personalized recommendations powered by AI to improve your credit score
+                      Personalized recommendations powered by AI to improve your
+                      credit score
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-6">
                     {loadingInsights ? (
                       <div className="text-center py-8">
                         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600 mx-auto mb-4"></div>
-                        <p className="text-teal-700 font-medium">Generating personalized insights...</p>
-                        <p className="text-sm text-teal-500 mt-1">Analyzing your financial profile with AI</p>
+                        <p className="text-teal-700 font-medium">
+                          Generating personalized insights...
+                        </p>
+                        <p className="text-sm text-teal-500 mt-1">
+                          Analyzing your financial profile with AI
+                        </p>
                       </div>
                     ) : aiInsights ? (
                       <div className="space-y-6">
                         {/* Overall Assessment */}
                         <div className="bg-white rounded-lg p-4 shadow-sm border border-teal-100">
                           <div className="flex items-center justify-between mb-2">
-                            <h4 className="font-semibold text-teal-800">Overall Assessment</h4>
-                            <Badge className={`${
-                              aiInsights.score_category === "Excellent" ? "bg-teal-100 text-teal-800" :
-                              aiInsights.score_category === "Good" ? "bg-green-100 text-green-800" :
-                              aiInsights.score_category === "Fair" ? "bg-yellow-100 text-yellow-800" :
-                              "bg-red-100 text-red-800"
-                            }`}>
+                            <h4 className="font-semibold text-teal-800">
+                              Overall Assessment
+                            </h4>
+                            <Badge
+                              className={`${
+                                aiInsights.score_category === "Excellent"
+                                  ? "bg-teal-100 text-teal-800"
+                                  : aiInsights.score_category === "Good"
+                                    ? "bg-green-100 text-green-800"
+                                    : aiInsights.score_category === "Fair"
+                                      ? "bg-yellow-100 text-yellow-800"
+                                      : "bg-red-100 text-red-800"
+                              }`}
+                            >
                               {aiInsights.score_category}
                             </Badge>
                           </div>
-                          <p className="text-gray-700">{aiInsights.overall_assessment}</p>
+                          <p className="text-gray-700">
+                            {aiInsights.overall_assessment}
+                          </p>
                         </div>
 
                         {/* Priority Actions */}
-                        {aiInsights.priority_actions && aiInsights.priority_actions.length > 0 && (
-                          <div>
-                            <h4 className="font-semibold text-teal-800 mb-3 flex items-center">
-                              <Target className="h-4 w-4 mr-2" />
-                              Priority Actions
-                            </h4>
-                            <div className="space-y-3">
-                              {aiInsights.priority_actions.map((action, idx) => (
-                                <div key={idx} className="bg-white rounded-lg p-4 shadow-sm border border-teal-100">
-                                  <div className="flex items-start justify-between mb-2">
-                                    <div>
-                                      <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
-                                        {action.category}
-                                      </span>
-                                      <h5 className="font-medium text-gray-800 mt-1">{action.title}</h5>
+                        {aiInsights.priority_actions &&
+                          aiInsights.priority_actions.length > 0 && (
+                            <div>
+                              <h4 className="font-semibold text-teal-800 mb-3 flex items-center">
+                                <Target className="h-4 w-4 mr-2" />
+                                Priority Actions
+                              </h4>
+                              <div className="space-y-3">
+                                {aiInsights.priority_actions.map(
+                                  (action, idx) => (
+                                    <div
+                                      key={idx}
+                                      className="bg-white rounded-lg p-4 shadow-sm border border-teal-100"
+                                    >
+                                      <div className="flex items-start justify-between mb-2">
+                                        <div>
+                                          <span className="text-xs font-medium text-teal-600 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                                            {action.category}
+                                          </span>
+                                          <h5 className="font-medium text-gray-800 mt-1">
+                                            {action.title}
+                                          </h5>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                          <Badge
+                                            className={`text-xs ${
+                                              action.impact === "High"
+                                                ? "bg-red-100 text-red-700"
+                                                : action.impact === "Medium"
+                                                  ? "bg-yellow-100 text-yellow-700"
+                                                  : "bg-green-100 text-green-700"
+                                            }`}
+                                          >
+                                            {action.impact} Impact
+                                          </Badge>
+                                        </div>
+                                      </div>
+                                      <p className="text-sm text-gray-600 mb-2">
+                                        {action.description}
+                                      </p>
+                                      <div className="flex items-center justify-between text-xs text-gray-500">
+                                        <span className="flex items-center">
+                                          <Clock className="h-3 w-3 mr-1" />
+                                          {action.timeline}
+                                        </span>
+                                        <span className="text-teal-600 font-medium">
+                                          +{action.expected_score_boost}
+                                        </span>
+                                      </div>
                                     </div>
-                                    <div className="flex items-center space-x-2">
-                                      <Badge className={`text-xs ${
-                                        action.impact === "High" ? "bg-red-100 text-red-700" :
-                                        action.impact === "Medium" ? "bg-yellow-100 text-yellow-700" :
-                                        "bg-green-100 text-green-700"
-                                      }`}>
-                                        {action.impact} Impact
-                                      </Badge>
-                                    </div>
-                                  </div>
-                                  <p className="text-sm text-gray-600 mb-2">{action.description}</p>
-                                  <div className="flex items-center justify-between text-xs text-gray-500">
-                                    <span className="flex items-center">
-                                      <Clock className="h-3 w-3 mr-1" />
-                                      {action.timeline}
-                                    </span>
-                                    <span className="text-teal-600 font-medium">
-                                      +{action.expected_score_boost}
-                                    </span>
-                                  </div>
-                                </div>
-                              ))}
+                                  ),
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        )}
+                          )}
 
                         {/* Monthly Checklist */}
-                        {aiInsights.monthly_checklist && aiInsights.monthly_checklist.length > 0 && (
-                          <div className="bg-white rounded-lg p-4 shadow-sm border border-teal-100">
-                            <h4 className="font-semibold text-teal-800 mb-3 flex items-center">
-                              <CheckCircle className="h-4 w-4 mr-2" />
-                              Monthly Checklist
-                            </h4>
-                            <ul className="space-y-2">
-                              {aiInsights.monthly_checklist.map((item, idx) => (
-                                <li key={idx} className="flex items-start text-sm text-gray-700">
-                                  <span className="text-teal-500 mr-2">✓</span>
-                                  {item}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
+                        {aiInsights.monthly_checklist &&
+                          aiInsights.monthly_checklist.length > 0 && (
+                            <div className="bg-white rounded-lg p-4 shadow-sm border border-teal-100">
+                              <h4 className="font-semibold text-teal-800 mb-3 flex items-center">
+                                <CheckCircle className="h-4 w-4 mr-2" />
+                                Monthly Checklist
+                              </h4>
+                              <ul className="space-y-2">
+                                {aiInsights.monthly_checklist.map(
+                                  (item, idx) => (
+                                    <li
+                                      key={idx}
+                                      className="flex items-start text-sm text-gray-700"
+                                    >
+                                      <span className="text-teal-500 mr-2">
+                                        ✓
+                                      </span>
+                                      {item}
+                                    </li>
+                                  ),
+                                )}
+                              </ul>
+                            </div>
+                          )}
 
                         {/* Warnings */}
-                        {aiInsights.warnings && aiInsights.warnings.length > 0 && (
-                          <div className="bg-amber-50 rounded-lg p-4 border border-amber-200">
-                            <h4 className="font-semibold text-amber-800 mb-2 flex items-center">
-                              <AlertTriangle className="h-4 w-4 mr-2" />
-                              Things to Avoid
-                            </h4>
-                            <ul className="space-y-1">
-                              {aiInsights.warnings.map((warning, idx) => (
-                                <li key={idx} className="flex items-start text-sm text-amber-700">
-                                  <span className="text-amber-500 mr-2">⚠</span>
-                                  {warning}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
+                        {aiInsights.warnings &&
+                          aiInsights.warnings.length > 0 && (
+                            <div className="bg-amber-50 rounded-lg p-4 border border-amber-200">
+                              <h4 className="font-semibold text-amber-800 mb-2 flex items-center">
+                                <AlertTriangle className="h-4 w-4 mr-2" />
+                                Things to Avoid
+                              </h4>
+                              <ul className="space-y-1">
+                                {aiInsights.warnings.map((warning, idx) => (
+                                  <li
+                                    key={idx}
+                                    className="flex items-start text-sm text-amber-700"
+                                  >
+                                    <span className="text-amber-500 mr-2">
+                                      ⚠
+                                    </span>
+                                    {warning}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
 
                         {/* Encouragement */}
                         {aiInsights.encouragement && (
                           <div className="bg-gradient-to-r from-teal-50 to-green-50 rounded-lg p-4 border border-teal-200">
                             <div className="flex items-start">
                               <Lightbulb className="h-5 w-5 text-teal-600 mr-3 flex-shrink-0 mt-0.5" />
-                              <p className="text-teal-800 font-medium">{aiInsights.encouragement}</p>
+                              <p className="text-teal-800 font-medium">
+                                {aiInsights.encouragement}
+                              </p>
                             </div>
                           </div>
                         )}
@@ -950,9 +1028,12 @@ export default function CreditImpactSimulator() {
                     ) : (
                       <div className="text-center py-8">
                         <Sparkles className="h-12 w-12 text-teal-300 mx-auto mb-4" />
-                        <h4 className="font-semibold text-teal-700 mb-2">Get Personalized Recommendations</h4>
+                        <h4 className="font-semibold text-teal-700 mb-2">
+                          Get Personalized Recommendations
+                        </h4>
                         <p className="text-sm text-teal-500 mb-4">
-                          Click "Get AI Insights" to receive customized advice on improving your credit score based on your profile.
+                          Click "Get AI Insights" to receive customized advice
+                          on improving your credit score based on your profile.
                         </p>
                       </div>
                     )}
@@ -1453,8 +1534,6 @@ export default function CreditImpactSimulator() {
                     </div>
                   </CardContent>
                 </Card>
-
-
               </>
             )}
 
@@ -1477,7 +1556,19 @@ export default function CreditImpactSimulator() {
                 </CardContent>
               </Card>
             )}
+          </div>{/* end xl:col-span-2 simulator column */}
+
+          {/* AI Advisor Panel — sticky on xl, stacks below on mobile */}
+          <div className="xl:col-span-1">
+            <div className="xl:sticky xl:top-6">
+              <CreditAdvisorPanel
+                simulatorInputs={simulatorInputs}
+                userProfile={userProfile}
+                currentScore={currentCreditScore}
+              />
+            </div>
           </div>
+        </div>{/* end grid */}
         </div>
       </div>
     </div>

@@ -196,5 +196,68 @@ export const apiEndpoints = {
   getAdminProfiles: () => api.get("/admin/user-profiles"),
 };
 
+/**
+ * Stream credit score improvement advice via SSE.
+ *
+ * @param {object}   payload   - { current_credit_score, simulator_input, user_profile }
+ * @param {function} onChunk   - called with each text chunk as it arrives
+ * @param {function} onDone    - called when stream completes ([DONE] received)
+ * @param {function} onError   - called with an error message string on failure
+ * @param {AbortSignal} signal - optional AbortSignal to cancel the request
+ */
+export async function streamCreditAdvice(
+  payload,
+  onChunk,
+  onDone,
+  onError,
+  signal,
+) {
+  const token = localStorage.getItem("credwise_token");
+  try {
+    const response = await fetch(`${API_BASE_URL}/credit/advisor`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+      signal,
+    });
+
+    if (!response.ok) {
+      onError(`Request failed: ${response.status} ${response.statusText}`);
+      return;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop(); // keep incomplete last part
+
+      for (const part of parts) {
+        if (part.startsWith("data: ")) {
+          const data = part.slice(6);
+          if (data === "[DONE]") {
+            onDone();
+            return;
+          }
+          // Unescape newlines that were escaped server-side
+          onChunk(data.replace(/\\n/g, "\n"));
+        }
+      }
+    }
+  } catch (err) {
+    if (err.name === "AbortError") return; // intentional cancel — silent
+    onError(err.message || "Connection error");
+  }
+}
+
 export { api };
 export default api;

@@ -26,6 +26,14 @@ FEATURE_FLAGS: Dict[str, Dict] = {
         "description": "LangGraph-based AI Financial Assistant with streaming chat and RAG",
         "feature_id": "F015",
         "version": "v1.0.0"
+    },
+    "v2_credit_advisor": {
+        "enabled": True,
+        "rollout_percentage": 100,
+        "allowed_users": [],
+        "description": "Real-time AI credit score improvement advisor powered by Gemini",
+        "feature_id": "F016",
+        "version": "v1.0.0"
     }
 }
 
