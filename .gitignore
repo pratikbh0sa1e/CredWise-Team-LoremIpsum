@@ -83,6 +83,7 @@ __pycache__/
 *pyc*
 venv/
 .venv/
+# backend/eligibility_forecasting_models.pkl
 
 # Firebase
 backend/firebase-service-account.json
