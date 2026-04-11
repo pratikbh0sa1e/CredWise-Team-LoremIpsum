@@ -143,6 +143,12 @@ export default function CreditAdvisorPanel({
   const band = getScoreBand(score);
   const nextThreshold = getNextThreshold(score);
 
+  // Use actual simulation score change if provided, otherwise derive from streamed text
+  const simulationScoreChange =
+    simulatorInputs?.simulation_score_change ?? null;
+  const simulationPredictedScore =
+    simulatorInputs?.simulation_predicted_score ?? null;
+
   // Detect score delta from streamed text (rough heuristic for milestone highlight)
   const [scoreDelta, setScoreDelta] = useState(0);
 
@@ -155,10 +161,17 @@ export default function CreditAdvisorPanel({
     setErrorMessage("");
 
     const payload = {
-      current_credit_score: score,
+      current_credit_score: Math.max(500, score), // API requires >= 500
       simulator_input: {
         action_type: simulatorInputs.action_type || "unknown",
-        parameters: simulatorInputs.parameters || {},
+        parameters: {
+          ...simulatorInputs.parameters,
+          // Pass actual simulation result so AI narrates the real impact
+          ...(simulationScoreChange !== null && {
+            _simulation_score_change: simulationScoreChange,
+            _simulation_predicted_score: simulationPredictedScore,
+          }),
+        },
       },
       user_profile: {
         monthly_income: userProfile.monthly_income || 50000,
@@ -196,7 +209,11 @@ export default function CreditAdvisorPanel({
     }, 400);
 
     return () => clearTimeout(debounceTimerRef.current);
-  }, [simulatorInputs]);
+  }, [
+    simulatorInputs?.action_type,
+    JSON.stringify(simulatorInputs?.parameters),
+    simulationScoreChange,
+  ]);
 
   const handleRetry = () => {
     if (abortControllerRef.current) abortControllerRef.current.abort();
@@ -243,13 +260,29 @@ export default function CreditAdvisorPanel({
       </CardHeader>
 
       <CardContent className="p-4 space-y-3">
-        {/* Milestone highlight */}
-        {showMilestone && (
-          <div className="bg-gradient-to-r from-teal-500 to-emerald-500 text-white rounded-lg px-4 py-2 text-sm font-medium flex items-center space-x-2">
-            <TrendingUp className="h-4 w-4" />
-            <span>🎉 This action could push you into the next score band!</span>
-          </div>
-        )}
+        {/* Simulation result summary — shows actual score change when available */}
+        {simulationScoreChange !== null &&
+          simulationPredictedScore !== null && (
+            <div
+              className={`rounded-lg px-4 py-2 text-sm font-medium flex items-center space-x-2 ${
+                simulationScoreChange < 0
+                  ? "bg-red-50 border border-red-200 text-red-700"
+                  : simulationScoreChange > 0
+                    ? "bg-teal-50 border border-teal-200 text-teal-700"
+                    : "bg-gray-50 border border-gray-200 text-gray-700"
+              }`}
+            >
+              <TrendingUp className="h-4 w-4 flex-shrink-0" />
+              <span>
+                Your simulated action results in a{" "}
+                <strong>
+                  {simulationScoreChange > 0 ? "+" : ""}
+                  {simulationScoreChange} point change
+                </strong>{" "}
+                (from {score} → {simulationPredictedScore}).
+              </span>
+            </div>
+          )}
 
         {/* Idle state */}
         {!hasInteracted && (
