@@ -6,16 +6,12 @@ import {
   Brain,
   Calculator,
   CheckCircle,
-  TrendingUp,
   BarChart3,
-  Building2,
-  CreditCard,
   MessageSquare,
   LogOut,
   Settings,
   Sparkles,
   Activity,
-  LineChart,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import Dock from "./Dock";
@@ -39,18 +35,7 @@ const navigation = [
     href: "/eligibility-checker",
     icon: <CheckCircle size={18} />,
   },
-  {
-    name: "Smart Forecasting",
-    shortName: "Forecast",
-    href: "/smart-forecasting",
-    icon: <TrendingUp size={18} />,
-  },
-  {
-    name: "Credit Score Tracker",
-    shortName: "Credit Tracker",
-    href: "/credit-tracker",
-    icon: <LineChart size={18} />,
-  },
+
   {
     name: "Credit Impact Simulator",
     shortName: "Impact Sim",
@@ -68,18 +53,6 @@ const navigation = [
     shortName: "Assistant",
     href: "/ai-assistant",
     icon: <Brain size={18} />,
-  },
-  {
-    name: "Real Loan Browser",
-    shortName: "Real Loans",
-    href: "/real-loan-browser",
-    icon: <Building2 size={18} />,
-  },
-  {
-    name: "Credit Card Finder",
-    shortName: "Credit Cards",
-    href: "/credit-card-browser",
-    icon: <CreditCard size={18} />,
   },
   {
     name: "Community Support",

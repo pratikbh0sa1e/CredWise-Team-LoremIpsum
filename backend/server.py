@@ -1735,6 +1735,8 @@ async def get_user_profiles(current_user: dict = Depends(get_current_user)):
 @api_router.get("/credit/score/{user_id}", response_model=list)
 async def get_credit_score(user_id: str, current_user: dict = Depends(get_current_user)):
     """Get credit score history for user"""
+    # FEATURE DISABLED - Credit Score Tracker
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         scores = []
         
@@ -2449,6 +2451,8 @@ async def vote_message(
 @api_router.post("/ai/eligibility-forecast", response_model=dict)
 async def get_eligibility_forecast(request_data: dict, current_user: dict = Depends(get_current_user)):
     """Get AI-powered eligibility forecasting"""
+    # FEATURE DISABLED - Smart Forecasting
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         if not AI_MODELS_AVAILABLE:
             # Return mock forecast data
@@ -2571,6 +2575,8 @@ async def get_eligibility_forecast(request_data: dict, current_user: dict = Depe
 @api_router.post("/ai/optimal-timing", response_model=dict)
 async def get_optimal_timing(request_data: dict, current_user: dict = Depends(get_current_user)):
     """Get optimal timing recommendations for loan applications"""
+    # FEATURE DISABLED - Smart Forecasting
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         user_profile = request_data.get('user_profile', {})
         loan_types = request_data.get('loan_types', ['personal_loan', 'home_loan', 'education_loan'])
@@ -2672,6 +2678,8 @@ async def get_optimal_timing(request_data: dict, current_user: dict = Depends(ge
 @api_router.post("/ai/improvement-paths", response_model=dict)
 async def get_improvement_paths(request_data: dict, current_user: dict = Depends(get_current_user)):
     """Get improvement paths for better loan eligibility"""
+    # FEATURE DISABLED - Smart Forecasting
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         user_profile = request_data.get('user_profile', {})
         target_loan_type = request_data.get('target_loan_type', 'personal_loan')
@@ -2780,6 +2788,8 @@ async def get_improvement_paths(request_data: dict, current_user: dict = Depends
 @api_router.post("/ai/what-if-scenarios", response_model=dict)
 async def get_what_if_scenarios(request_data: dict, current_user: dict = Depends(get_current_user)):
     """Get what-if scenario analysis"""
+    # FEATURE DISABLED - Smart Forecasting
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         user_profile = request_data.get('user_profile', {})
         scenarios = request_data.get('scenarios', [])
@@ -3955,6 +3965,8 @@ async def simulate_monthly_credit_score(
     Purpose: Demonstrate how monthly financial behavior affects credit score over time,
     using a transparent and controlled simulation.
     """
+    # FEATURE DISABLED - Credit Score Tracker
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         # Get user profile
         user_id = request_data.user_id or current_user['id']
@@ -4102,6 +4114,8 @@ async def simulate_monthly_credit_score(
 @api_router.get("/credit/history/{user_id}", response_model=list)
 async def get_credit_score_history(user_id: str, current_user: dict = Depends(get_current_user)):
     """Get detailed credit score simulation history for user"""
+    # FEATURE DISABLED - Credit Score Tracker
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         history = []
         
@@ -4160,6 +4174,8 @@ async def health_check():
 @api_router.get("/credit-cards/browse", response_model=dict)
 async def browse_credit_cards(current_user: dict = Depends(get_current_user)):
     """Browse real credit card products"""
+    # FEATURE DISABLED - Credit Card Finder
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         import json
         import os
@@ -4206,6 +4222,8 @@ async def get_ai_credit_card_analysis(
     current_user: dict = Depends(get_current_user)
 ):
     """Get AI analysis and recommendations for credit cards"""
+    # FEATURE DISABLED - Credit Card Finder
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This feature is currently disabled.")
     try:
         import json
         import os
