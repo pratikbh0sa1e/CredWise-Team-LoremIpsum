@@ -75,6 +75,28 @@ def integrate_v2_routers(app):
         logger.error(f"Error integrating AI Assistant router: {e}")
         print(f"❌ Error integrating AI Assistant router: {e}")
 
+    # Integrate Credit Score Improvement Advisor (F016)
+    try:
+        from api.credit_advisor_router import credit_advisor_router
+        from config.feature_flags import is_feature_enabled, get_feature_info
+
+        feature_info = get_feature_info("v2_credit_advisor")
+
+        if feature_info and is_feature_enabled("v2_credit_advisor"):
+            app.include_router(credit_advisor_router, prefix="/api", tags=["credit-advisor"])
+            logger.info("✅ Credit Advisor router integrated")
+            print("✅ Credit Score Improvement Advisor API enabled at /api/credit/advisor")
+        else:
+            logger.info("⏸️ Credit Advisor feature is disabled")
+            print("⏸️ Credit Score Improvement Advisor API is disabled (feature flag off)")
+
+    except ImportError as e:
+        logger.warning(f"Could not import Credit Advisor router: {e}")
+        print(f"⚠️ Credit Advisor router not available: {e}")
+    except Exception as e:
+        logger.error(f"Error integrating Credit Advisor router: {e}")
+        print(f"❌ Error integrating Credit Advisor router: {e}")
+
 
 def get_v2_routes():
     """Get list of all v2 routes for documentation"""
