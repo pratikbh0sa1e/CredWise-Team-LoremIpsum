@@ -161,4 +161,5 @@ RULES
 # nodes.py
 # rag_tool.py
 # service.py
-# thread_store.pyc
+# thread_store.pycbackend/credit_models.pkl
+backend/eligibility_forecasting_models.pkl
