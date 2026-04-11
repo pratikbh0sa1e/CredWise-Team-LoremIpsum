@@ -83,7 +83,7 @@ __pycache__/
 *pyc*
 venv/
 .venv/
-# backend/eligibility_forecasting_models.pkl
+backend/eligibility_forecasting_models.pkl
 
 # Firebase
 backend/firebase-service-account.json
@@ -161,5 +161,8 @@ RULES
 # nodes.py
 # rag_tool.py
 # service.py
-# thread_store.pycbackend/credit_models.pkl
+# thread_store.pyc
+
+# Large ML model files — included in Docker image via gcloud builds submit, not git
+backend/credit_models.pkl
 backend/eligibility_forecasting_models.pkl

@@ -1,0 +1,33 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.log
+
+# Secrets — injected via GCP Secret Manager at runtime
+firebase-service-account.json
+firebaseConfig.js
+
+# Large training/dev-only files not needed at runtime
+credwise_training_data_100k.csv
+credit_scores.json
+credit_score_history.json
+user_profiles.json
+
+# Dev/training scripts not needed in production
+train_100k.py
+train_100k_simple.py
+train_forecasting_models.py
+export_training_data.py
+regenerate_models.py
+create_mock_models.py
+test_server.py
+credit_card_scraper.py
+loan_scraper.py
+clear_messages.py
+RULES.md
+
+# DO NOT exclude .pkl files — they are required in the image
+# credit_models.pkl         ← included
+# eligibility_forecasting_models.pkl ← included
