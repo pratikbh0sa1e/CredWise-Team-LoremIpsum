@@ -83,7 +83,6 @@ __pycache__/
 *pyc*
 venv/
 .venv/
-*.pkl
 
 # Firebase
 backend/firebase-service-account.json
