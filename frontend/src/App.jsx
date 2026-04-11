@@ -176,15 +176,7 @@ function App() {
 
             <Route
               path="/real-loan-browser"
-              element={
-                <ProtectedRoute>
-                  <DockNavbar />
-                  <main className="flex-1">
-                    <RealLoanBrowser />
-                  </main>
-                  <Footer />
-                </ProtectedRoute>
-              }
+              element={<Navigate to="/ai-recommendations" replace />}
             />
 
             <Route
