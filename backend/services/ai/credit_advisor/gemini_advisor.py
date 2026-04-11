@@ -133,8 +133,13 @@ def compute_factor_scores(
     return scores
 
 
-def compute_projected_score(factor_scores: Dict[str, float]) -> int:
-    """Map weighted factor scores (0–100) to FICO range (500–850)."""
+def compute_projected_score(factor_scores: Dict[str, float], current_score: int = 500, simulation_score_change: Optional[int] = None) -> int:
+    """
+    If a real simulation score change is provided, use it directly.
+    Otherwise fall back to mapping weighted factor scores to FICO range.
+    """
+    if simulation_score_change is not None:
+        return int(max(300, min(850, current_score + simulation_score_change)))
     weighted_avg = sum(
         factor_scores[f] * w for f, w in FACTOR_WEIGHTS.items()
     )
@@ -194,9 +199,19 @@ def build_enriched_payload(
     parameters: Dict[str, Any],
     user_profile: Dict[str, Any],
 ) -> EnrichedPayload:
+    # Extract actual simulation result if passed through parameters
+    simulation_score_change = parameters.pop("_simulation_score_change", None)
+    simulation_predicted_score = parameters.pop("_simulation_predicted_score", None)
+
     factor_scores = compute_factor_scores(current_score, action_type, parameters, user_profile)
-    projected_score = compute_projected_score(factor_scores)
-    score_delta = compute_score_delta(current_score, projected_score)
+
+    if simulation_score_change is not None:
+        projected_score = int(max(300, min(850, current_score + simulation_score_change)))
+        score_delta = simulation_score_change
+    else:
+        projected_score = compute_projected_score(factor_scores, current_score)
+        score_delta = compute_score_delta(current_score, projected_score)
+
     ranked = rank_factors(factor_scores, current_score)
     band_label, band_range, next_threshold = get_score_band(current_score)
     points_to_next = (next_threshold - current_score) if next_threshold else None
