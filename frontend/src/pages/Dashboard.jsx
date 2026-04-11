@@ -5,7 +5,7 @@ import {
   Calculator,
   CheckCircle,
   BarChart3,
-  GitCompare,
+  Brain,
   User,
   AlertCircle,
   ArrowRight,
@@ -14,6 +14,8 @@ import {
   Target,
   Shield,
   Settings,
+  Sparkles,
+  Activity,
 } from "lucide-react";
 import {
   Card,
@@ -57,24 +59,24 @@ const quickActions = [
     color: "bg-green-50 text-green-600 border-green-200",
   },
   {
-    title: "What-If Simulator",
-    description: "Explore different financial scenarios",
-    icon: TrendingUp,
-    href: "/what-if-simulator",
+    title: "Credit Impact Simulator",
+    description: "Preview how financial decisions affect your credit score",
+    icon: Activity,
+    href: "/credit-impact-simulator",
     color: "bg-purple-50 text-purple-600 border-purple-200",
   },
   {
-    title: "Credit Tracker",
-    description: "Monitor your credit score trends",
-    icon: BarChart3,
-    href: "/credit-tracker",
+    title: "AI Recommendations",
+    description: "Get AI-powered personalized loan recommendations",
+    icon: Sparkles,
+    href: "/ai-recommendations",
     color: "bg-orange-50 text-orange-600 border-orange-200",
   },
   {
-    title: "Compare Loans",
-    description: "Compare different loan options",
-    icon: GitCompare,
-    href: "/loan-comparison",
+    title: "AI Assistant",
+    description: "Chat with your AI financial advisor",
+    icon: Brain,
+    href: "/ai-assistant",
     color: "bg-teal-50 text-teal-600 border-teal-200",
   },
   {
@@ -186,40 +188,17 @@ export default function Dashboard() {
           setUserProfile(null);
         }
 
-        // Get credit score data
+        // Get credit score — use profile.credit_score directly since
+        // the credit score history endpoint is currently disabled
         if (profile && isMounted) {
-          debug.log("Dashboard: Loading credit score for profile:", profile.id);
-          try {
-            const creditResponse = await apiEndpoints.getCreditScore(
-              profile.id,
+          if (profile.credit_score) {
+            debug.log(
+              "Dashboard: Setting credit score from profile:",
+              profile.credit_score,
             );
-            if (creditResponse.data && creditResponse.data.length > 0) {
-              const latestScore =
-                creditResponse.data[creditResponse.data.length - 1];
-              debug.log(
-                "Dashboard: Setting credit score from API:",
-                latestScore.score,
-              );
-              setCreditScore(latestScore.score);
-            } else if (profile.credit_score) {
-              debug.log(
-                "Dashboard: Setting credit score from profile:",
-                profile.credit_score,
-              );
-              setCreditScore(profile.credit_score);
-            }
-          } catch (error) {
-            debug.error("Error loading credit score:", error);
-            if (profile.credit_score) {
-              debug.log(
-                "Dashboard: Setting fallback credit score from profile:",
-                profile.credit_score,
-              );
-              setCreditScore(profile.credit_score);
-            } else {
-              debug.log("Dashboard: Setting default credit score: 650");
-              setCreditScore(650);
-            }
+            setCreditScore(profile.credit_score);
+          } else {
+            setCreditScore(650);
           }
 
           // Get AI recommendations

@@ -451,7 +451,12 @@ class UserProfile(BaseModel):
     monthly_expenses: float = Field(..., ge=0)
     existing_emis: float = Field(default=0, ge=0)
     employment_type: str
-    credit_score: int = Field(default=650, ge=500, le=850)  # Minimum 500 instead of 300
+    credit_score: int = Field(default=650, ge=300, le=850)
+    # Credit profile fields
+    employment_stability: Optional[float] = None
+    credit_history_length: Optional[float] = None
+    payment_history_score: Optional[float] = None
+    credit_utilization_ratio: Optional[float] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -462,6 +467,11 @@ class UserProfileCreate(BaseModel):
     monthly_expenses: float = Field(..., ge=0)
     existing_emis: float = Field(default=0, ge=0)
     employment_type: str = Field(..., pattern="^(salaried|self_employed|business_owner|freelancer|student|retired)$")
+    # Credit profile fields — optional, used for accurate credit score calculation
+    employment_stability: Optional[float] = Field(default=None, ge=0, le=50)
+    credit_history_length: Optional[float] = Field(default=None, ge=0, le=50)
+    payment_history_score: Optional[float] = Field(default=None, ge=0, le=100)
+    credit_utilization_ratio: Optional[float] = Field(default=None, ge=0, le=100)
     
     @field_validator('monthly_expenses')
     @classmethod
@@ -1284,12 +1294,13 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
                     'monthly_expenses': profile_dict.get('monthly_expenses', 25000),
                     'existing_emis': profile_dict.get('existing_emis', 0),
                     'age': profile_dict.get('age', 30),
-                    'employment_stability': 3 if profile_dict.get('employment_type') == 'salaried' else 2,
-                    'credit_history_length': max(1, (profile_dict.get('age', 30) - 18) // 2),
-                    'payment_history_score': 85,  # Default good score
-                    'credit_utilization_ratio': 25,  # Default moderate utilization
-                    'debt_to_income_ratio': (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100,
-                    'loan_amount_ratio': 50  # Default value
+                    # Use user-provided values if available, otherwise derive sensible defaults
+                    'employment_stability': profile_dict.get('employment_stability') or (3 if profile_dict.get('employment_type') == 'salaried' else 2),
+                    'credit_history_length': profile_dict.get('credit_history_length') or max(1, (profile_dict.get('age', 30) - 18) // 2),
+                    'payment_history_score': profile_dict.get('payment_history_score') or 75,
+                    'credit_utilization_ratio': profile_dict.get('credit_utilization_ratio') or 30,
+                    'debt_to_income_ratio': (profile_dict.get('existing_emis', 0) / max(profile_dict.get('monthly_income', 50000), 1)) * 100,
+                    'loan_amount_ratio': 50
                 }
                 
                 # Get AI prediction
@@ -1297,7 +1308,7 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
                 ai_credit_score = int(prediction.get('predicted_score', 650))
                 
                 # Ensure score is within valid range
-                profile_dict['credit_score'] = max(500, min(850, ai_credit_score))  # Minimum 500 instead of 300
+                profile_dict['credit_score'] = max(300, min(850, ai_credit_score))  # Minimum 500 instead of 300
                 
                 logger.info(f"AI-generated credit score: {profile_dict['credit_score']} for user {current_user['id']}")
                 
@@ -1346,7 +1357,7 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
                 calculated_score = base_score + income_score + age_bonus - debt_penalty
                 
                 # Ensure minimum reasonable score for new users
-                profile_dict['credit_score'] = max(500, min(850, int(calculated_score)))  # Minimum 500 instead of 300
+                profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))  # Minimum 500 instead of 300
         else:
             # Simple rule-based credit score calculation with improved logic
             monthly_income = profile_dict.get('monthly_income', 50000)
@@ -1391,7 +1402,7 @@ async def create_user_profile(profile_data: UserProfileCreate, current_user: dic
             calculated_score = base_score + income_score + age_bonus - debt_penalty
             
             # Ensure minimum reasonable score for new users
-            final_score = max(500, min(850, int(calculated_score)))  # Minimum 500 instead of 300
+            final_score = max(300, min(850, int(calculated_score)))  # Minimum 500 instead of 300
             profile_dict['credit_score'] = final_score
         
         # Store in persistent storage (database or file-based fallback)
@@ -1533,17 +1544,17 @@ async def update_user_profile(profile_id: str, profile_data: UserProfileCreate, 
                     'monthly_expenses': profile_dict.get('monthly_expenses', 25000),
                     'existing_emis': profile_dict.get('existing_emis', 0),
                     'age': profile_dict.get('age', 30),
-                    'employment_stability': 3 if profile_dict.get('employment_type') == 'salaried' else 2,
-                    'credit_history_length': max(1, (profile_dict.get('age', 30) - 18) // 2),
-                    'payment_history_score': 85,
-                    'credit_utilization_ratio': 25,
-                    'debt_to_income_ratio': (profile_dict.get('existing_emis', 0) / profile_dict.get('monthly_income', 50000)) * 100,
+                    'employment_stability': profile_dict.get('employment_stability') or (3 if profile_dict.get('employment_type') == 'salaried' else 2),
+                    'credit_history_length': profile_dict.get('credit_history_length') or max(1, (profile_dict.get('age', 30) - 18) // 2),
+                    'payment_history_score': profile_dict.get('payment_history_score') or 75,
+                    'credit_utilization_ratio': profile_dict.get('credit_utilization_ratio') or 30,
+                    'debt_to_income_ratio': (profile_dict.get('existing_emis', 0) / max(profile_dict.get('monthly_income', 50000), 1)) * 100,
                     'loan_amount_ratio': 50
                 }
                 
                 prediction = credit_model.predict_credit_score(credit_data)
                 ai_credit_score = int(prediction.get('predicted_score', 650))
-                profile_dict['credit_score'] = max(500, min(850, ai_credit_score))  # Minimum 500 instead of 300
+                profile_dict['credit_score'] = max(300, min(850, ai_credit_score))  # Minimum 500 instead of 300
                 logger.info(f"AI-generated credit score for update: {profile_dict['credit_score']} for user {current_user['id']}")
                 
             except Exception as e:
@@ -1591,7 +1602,7 @@ async def update_user_profile(profile_id: str, profile_data: UserProfileCreate, 
                 calculated_score = base_score + income_score + age_bonus - debt_penalty
                 
                 # Ensure minimum reasonable score for updates
-                profile_dict['credit_score'] = max(500, min(850, int(calculated_score)))  # Minimum 500 instead of 300
+                profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))  # Minimum 500 instead of 300
         else:
             # Improved rule-based credit score for profile updates
             monthly_income = profile_dict.get('monthly_income', 50000)
@@ -1636,7 +1647,7 @@ async def update_user_profile(profile_id: str, profile_data: UserProfileCreate, 
             calculated_score = base_score + income_score + age_bonus - debt_penalty
             
             # Ensure minimum reasonable score for updates
-            profile_dict['credit_score'] = max(500, min(850, int(calculated_score)))  # Minimum 500 instead of 300
+            profile_dict['credit_score'] = max(300, min(850, int(calculated_score)))  # Minimum 500 instead of 300
         
         # Update in database
         if DATABASE_AVAILABLE:
@@ -1946,7 +1957,7 @@ async def get_credit_analysis(request_data: dict, current_user: dict = Depends(g
             else:
                 score_adjustment = 15
             
-            predicted_score = min(850, max(500, credit_score + score_adjustment))  # Minimum 500 instead of 300
+            predicted_score = min(850, max(300, credit_score + score_adjustment))
         else:
             ensemble_score = 0.05
             risk_level = "Low"
@@ -3215,7 +3226,7 @@ class EligibilityRequest(BaseModel):
     loan_amount: float = Field(..., gt=0)
     tenure_months: int = Field(..., gt=0, le=480)
     loan_type: str = Field(..., pattern="^(personal|education|home)$")
-    credit_score: int = Field(default=650, ge=500, le=850)  # Minimum 500 instead of 300
+    credit_score: int = Field(default=650, ge=300, le=850)
     age: int = Field(default=30, ge=18, le=100)
     employment_type: str = Field(default="salaried")
     name: str = Field(default="User")
@@ -3227,7 +3238,7 @@ class WhatIfRequest(BaseModel):
     loan_amount: float = Field(..., gt=0)
     tenure_months: int = Field(..., gt=0, le=480)
     existing_emis: float = Field(default=0, ge=0)
-    credit_score: int = Field(default=650, ge=500, le=850)  # Minimum 500 instead of 300
+    credit_score: int = Field(default=650, ge=300, le=850)
 
 class WhatIfResponse(BaseModel):
     monthly_emi: float
@@ -3314,7 +3325,7 @@ def simulate_monthly_credit_behavior(user_profile: Dict) -> Dict:
     net_change = emi_impact + utilization_impact
     
     # STEP 6: Apply Score Limits (500-850) - Improved minimum score
-    new_score = max(500, min(850, current_credit_score + net_change))  # Minimum 500 instead of 300
+    new_score = max(300, min(850, current_credit_score + net_change))
     actual_change = new_score - current_credit_score
     
     # STEP 7: Generate Explanations
@@ -3368,11 +3379,11 @@ def simulate_monthly_credit_behavior(user_profile: Dict) -> Dict:
                 "impact": "0",
                 "reason": "Credit score reached maximum limit of 850"
             })
-        elif new_score == 500:  # Updated minimum to 500
+        elif new_score == 300:
             explanations.append({
                 "factor": "Score Limit",
                 "impact": "0",
-                "reason": "Credit score reached minimum limit of 500"  # Updated message
+                "reason": "Credit score reached minimum limit of 300"
             })
     
     return {
@@ -3669,7 +3680,7 @@ async def simulate_credit_impact(
             risk_level = "Low"
         
         # Calculate new score
-        new_score = max(500, min(850, current_credit_score + score_change))
+        new_score = max(300, min(850, current_credit_score + score_change))
         
         # Generate explanation
         explanation = generate_credit_impact_explanation(action_type, parameters, score_change)
@@ -3684,7 +3695,7 @@ async def simulate_credit_impact(
             'predicted_score': new_score,
             'score_change': score_change,
             'confidence_range': {
-                'min': max(500, new_score - 15),
+                'min': max(300, new_score - 15),
                 'max': min(850, new_score + 15)
             },
             'confidence_percentage': confidence,

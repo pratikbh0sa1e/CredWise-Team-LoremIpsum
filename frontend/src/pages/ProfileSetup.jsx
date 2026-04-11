@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { User, DollarSign, Briefcase, Save, ArrowRight } from "lucide-react";
+import {
+  User,
+  DollarSign,
+  Briefcase,
+  Save,
+  ArrowRight,
+  CreditCard,
+} from "lucide-react";
 import {
   Card,
   CardContent,
@@ -45,6 +52,11 @@ export default function ProfileSetup() {
     monthly_expenses: "",
     existing_emis: "",
     employment_type: "salaried",
+    // Credit profile fields
+    employment_stability: "",
+    credit_history_length: "",
+    payment_history_score: "",
+    credit_utilization_ratio: "",
   });
 
   const [errors, setErrors] = useState({});
@@ -70,6 +82,14 @@ export default function ProfileSetup() {
         monthly_expenses: userProfile.monthly_expenses?.toString() || "",
         existing_emis: userProfile.existing_emis?.toString() || "",
         employment_type: userProfile.employment_type || "salaried",
+        employment_stability:
+          userProfile.employment_stability?.toString() || "",
+        credit_history_length:
+          userProfile.credit_history_length?.toString() || "",
+        payment_history_score:
+          userProfile.payment_history_score?.toString() || "",
+        credit_utilization_ratio:
+          userProfile.credit_utilization_ratio?.toString() || "",
       });
       setIsEditing(true);
     }
@@ -168,12 +188,25 @@ export default function ProfileSetup() {
 
       const profileData = {
         name: formData.name.trim(),
-        email: user?.email || formData.email.trim(), // Use authenticated user's email
+        email: user?.email || formData.email.trim(),
         age: parseInt(formData.age),
         monthly_income: parseFloat(formData.monthly_income),
         monthly_expenses: parseFloat(formData.monthly_expenses),
         existing_emis: parseFloat(formData.existing_emis) || 0,
         employment_type: formData.employment_type,
+        // Credit profile fields
+        employment_stability: formData.employment_stability
+          ? parseFloat(formData.employment_stability)
+          : undefined,
+        credit_history_length: formData.credit_history_length
+          ? parseFloat(formData.credit_history_length)
+          : undefined,
+        payment_history_score: formData.payment_history_score
+          ? parseFloat(formData.payment_history_score)
+          : undefined,
+        credit_utilization_ratio: formData.credit_utilization_ratio
+          ? parseFloat(formData.credit_utilization_ratio)
+          : undefined,
       };
 
       // Run AI fraud detection before creating profile
@@ -442,8 +475,112 @@ export default function ProfileSetup() {
                     </div>
                   </div>
 
+                  {/* Credit Profile Section */}
+                  <div className="border-t pt-6">
+                    <h3 className="text-lg font-semibold text-stone-900 mb-1 flex items-center space-x-2">
+                      <CreditCard className="h-5 w-5 text-primary" />
+                      <span>Credit Profile</span>
+                    </h3>
+                    <p className="text-sm text-stone-500 mb-4">
+                      These help us calculate a more accurate credit score for
+                      you.
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="employment_stability">
+                          Years at Current Job
+                        </Label>
+                        <select
+                          id="employment_stability"
+                          value={formData.employment_stability}
+                          onChange={(e) =>
+                            handleInputChange(
+                              "employment_stability",
+                              e.target.value,
+                            )
+                          }
+                          className="flex h-12 w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2 text-sm focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/20 focus-visible:border-teal-500"
+                        >
+                          <option value="">Select tenure</option>
+                          <option value="0.5">Less than 1 year</option>
+                          <option value="1.5">1–2 years</option>
+                          <option value="3">2–5 years</option>
+                          <option value="7">5+ years</option>
+                        </select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="credit_history_length">
+                          Credit History Length
+                        </Label>
+                        <select
+                          id="credit_history_length"
+                          value={formData.credit_history_length}
+                          onChange={(e) =>
+                            handleInputChange(
+                              "credit_history_length",
+                              e.target.value,
+                            )
+                          }
+                          className="flex h-12 w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2 text-sm focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/20 focus-visible:border-teal-500"
+                        >
+                          <option value="">Select history</option>
+                          <option value="0">No credit history</option>
+                          <option value="0.5">Less than 1 year</option>
+                          <option value="2">1–3 years</option>
+                          <option value="5">3–7 years</option>
+                          <option value="10">7+ years</option>
+                        </select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="payment_history_score">
+                          Payment History
+                        </Label>
+                        <select
+                          id="payment_history_score"
+                          value={formData.payment_history_score}
+                          onChange={(e) =>
+                            handleInputChange(
+                              "payment_history_score",
+                              e.target.value,
+                            )
+                          }
+                          className="flex h-12 w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2 text-sm focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/20 focus-visible:border-teal-500"
+                        >
+                          <option value="">Select history</option>
+                          <option value="100">Never missed a payment</option>
+                          <option value="75">Missed once or twice</option>
+                          <option value="55">Missed a few times (3–5)</option>
+                          <option value="30">Missed often (6+)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="credit_utilization_ratio">
+                          Credit Card Usage
+                        </Label>
+                        <select
+                          id="credit_utilization_ratio"
+                          value={formData.credit_utilization_ratio}
+                          onChange={(e) =>
+                            handleInputChange(
+                              "credit_utilization_ratio",
+                              e.target.value,
+                            )
+                          }
+                          className="flex h-12 w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2 text-sm focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/20 focus-visible:border-teal-500"
+                        >
+                          <option value="">Select usage</option>
+                          <option value="0">Don't use credit cards</option>
+                          <option value="15">Less than 30% of limit</option>
+                          <option value="45">30–60% of limit</option>
+                          <option value="80">More than 60% of limit</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Submit Button */}
                   <div className="flex justify-end space-x-4 pt-6 border-t">
+                    {" "}
                     <Button
                       type="button"
                       variant="outline"

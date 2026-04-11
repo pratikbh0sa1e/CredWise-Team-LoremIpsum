@@ -88,6 +88,8 @@ class CreditScoringModel:
             }
             
             credit_score = sum(score_components.values())
+            # Map 0-100 weighted score to FICO range (300-850)
+            credit_score = 300 + (credit_score / 100) * 550
             credit_score = max(300, min(850, credit_score + np.random.normal(0, 30)))
             
             # Determine default risk (target variable)
@@ -198,10 +200,14 @@ class CreditScoringModel:
         
         base_score = sum(score_components.values())
         
-        # Add some controlled randomness for realism (smaller range for consistency)
-        random_variation = np.random.normal(0, 15)  # Reduced from 30 to 15 for more stability
+        # Map weighted score (0-100 range) to FICO range (300-850)
+        # base_score of 0 → 300, base_score of 100 → 850
+        fico_score = 300 + (base_score / 100) * 550
         
-        predicted_score = base_score + random_variation
+        # Add small controlled randomness for realism
+        random_variation = np.random.normal(0, 15)
+        
+        predicted_score = fico_score + random_variation
         predicted_score = max(300, min(850, predicted_score))
         
         return {
