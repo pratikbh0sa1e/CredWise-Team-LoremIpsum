@@ -1,34 +1,27 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
-
-  return {
-    plugins: [
-      react(),
-      // Replace %VITE_*% tokens in index.html
-      {
-        name: "html-env-replace",
-        transformIndexHtml(html) {
-          return html.replace(/%VITE_([^%]+)%/g, (_, key) => {
-            return env[`VITE_${key}`] || "";
-          });
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 3000,
+  },
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "react-router-dom"],
+          "vendor-charts": ["recharts"],
+          "vendor-three": ["three", "postprocessing"],
+          "vendor-motion": ["framer-motion", "gsap"],
         },
       },
-    ],
-    server: {
-      port: 3000,
     },
-    resolve: {
-      alias: {
-        "@": path.resolve(__dirname, "./src"),
-      },
-    },
-    define: {
-      global: "globalThis",
-      "process.env": {},
-    },
-  };
+  },
 });

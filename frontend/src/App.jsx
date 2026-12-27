@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -10,40 +10,52 @@ import { Toaster } from "react-hot-toast";
 // Auth Context
 import { AuthProvider } from "./contexts/AuthContext";
 
-// Pages
-import AuthPage from "./pages/AuthPage";
-import LandingPage from "./pages/LandingPage";
-import Dashboard from "./pages/Dashboard";
-import ProfileSetup from "./pages/ProfileSetup";
-import EMICalculator from "./pages/EMICalculator";
-import EligibilityChecker from "./pages/EligibilityChecker";
-import WhatIfSimulator from "./pages/WhatIfSimulator";
-import CreditTracker from "./pages/CreditTracker";
-import LoanComparison from "./pages/LoanComparison";
-import SmartForecasting from "./pages/SmartForecasting";
-import RealLoanBrowser from "./pages/RealLoanBrowser";
-import CreditCardBrowser from "./pages/CreditCardBrowser";
-import CreditImpactSimulator from "./pages/CreditImpactSimulator";
-import CommunitySupport from "./pages/CommunitySupport";
-import AdminPanel from "./pages/AdminPanel";
+// Lazy-loaded pages for code splitting
+const AuthPage = lazy(() => import("./pages/AuthPage"));
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const ProfileSetup = lazy(() => import("./pages/ProfileSetup"));
+const EMICalculator = lazy(() => import("./pages/EMICalculator"));
+const EligibilityChecker = lazy(() => import("./pages/EligibilityChecker"));
+const WhatIfSimulator = lazy(() => import("./pages/WhatIfSimulator"));
+const CreditTracker = lazy(() => import("./pages/CreditTracker"));
+const LoanComparison = lazy(() => import("./pages/LoanComparison"));
+const SmartForecasting = lazy(() => import("./pages/SmartForecasting"));
+const CreditCardBrowser = lazy(() => import("./pages/CreditCardBrowser"));
+const CreditImpactSimulator = lazy(
+  () => import("./pages/CreditImpactSimulator"),
+);
+const CommunitySupport = lazy(() => import("./pages/CommunitySupport"));
+const AdminPanel = lazy(() => import("./pages/AdminPanel"));
 
 // v2 Features (F014)
-import LoanRecommendationsPage from "./features/loan-recommendations/LoanRecommendationsPage";
+const LoanRecommendationsPage = lazy(
+  () => import("./features/loan-recommendations/LoanRecommendationsPage"),
+);
 
 // v2 Features (F015) - AI Financial Assistant
-import AIAssistantPage from "./features/ai-assistant/AIAssistantPage";
+const AIAssistantPage = lazy(
+  () => import("./features/ai-assistant/AIAssistantPage"),
+);
 
 // Components
 import DockNavbar from "./components/DockNavbar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
+const PageFallback = () => (
+  <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600" />
+  </div>
+);
+
 function App() {
   return (
     <AuthProvider>
       <Router>
         <div className="min-h-screen bg-background">
-          <Routes>
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
             {/* Public routes */}
             <Route path="/auth" element={<AuthPage />} />
 
@@ -250,6 +262,7 @@ function App() {
             {/* Catch all route - redirect to landing page */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
 
           <Toaster
             position="top-right"
