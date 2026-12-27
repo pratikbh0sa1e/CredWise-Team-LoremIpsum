@@ -100,11 +100,6 @@ export default function Dashboard() {
     reset: resetStore,
   } = useStore();
 
-  // Redirect admin users to admin panel
-  if (user?.is_admin) {
-    return <Navigate to="/admin" replace />;
-  }
-
   const {
     isRequired: onboardingRequired,
     isLoading: onboardingLoading,
@@ -119,7 +114,7 @@ export default function Dashboard() {
 
   // Clear dashboard data when user changes
   useEffect(() => {
-    if (user) {
+    if (user && !user.is_admin) {
       debug.log(
         "Dashboard: User changed, clearing profile data for user:",
         user.email,
@@ -138,6 +133,11 @@ export default function Dashboard() {
   const [aiCreditAnalysis, setAiCreditAnalysis] = useState(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [initialLoadComplete, setInitialLoadComplete] = useState(false);
+
+  // Redirect admin users to admin panel (after hooks to obey Rules of Hooks)
+  if (user?.is_admin) {
+    return <Navigate to="/admin" replace />;
+  }
 
   // Load dashboard data when user changes
   useEffect(() => {

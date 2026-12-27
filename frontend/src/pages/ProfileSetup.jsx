@@ -214,7 +214,6 @@ export default function ProfileSetup() {
         const fraudCheck = await apiEndpoints.aiFraudDetection({
           user_data: profileData,
           application_metadata: {
-            ip_address: "127.0.0.1", // In production, get real IP
             user_agent: navigator.userAgent,
             timestamp: new Date().toISOString(),
           },
@@ -232,8 +231,9 @@ export default function ProfileSetup() {
           // In production, you might want to require additional verification
           debug.warn("Fraud detection alert:", fraudCheck.data);
         } else if (fraudCheck.data.total_alerts > 0) {
-          toast.warning(
+          toast(
             "Profile created with verification notes. Our team may contact you for additional verification.",
+            { icon: "⚠️" },
           );
         }
       } catch (error) {

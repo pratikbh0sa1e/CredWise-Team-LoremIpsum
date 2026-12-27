@@ -75,7 +75,34 @@ function crossesBandBoundary(score, delta) {
   return projectedBand.label !== currentBand.label && delta > 0;
 }
 
-// ── Simple markdown renderer ───────────────────────────────────────────────────
+// ── Safe inline markdown renderer (no dangerouslySetInnerHTML / XSS) ──────────
+function renderInline(text) {
+  const parts = [];
+  const regex = /(\*\*.*?\*\*|_(?!_).*?_)/g;
+  let lastIndex = 0;
+  let match;
+  let idx = 0;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      parts.push(<strong key={idx++}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith("_") && token.endsWith("_")) {
+      parts.push(<em key={idx++}>{token.slice(1, -1)}</em>);
+    } else {
+      parts.push(token);
+    }
+    lastIndex = regex.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+}
+
 function renderMarkdown(text) {
   if (!text) return [];
   const lines = text.split("\n");
@@ -96,28 +123,18 @@ function renderMarkdown(text) {
         </h2>,
       );
     } else if (line.startsWith("- ")) {
-      const content = line
-        .slice(2)
-        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
       elements.push(
-        <li
-          key={key++}
-          className="text-sm text-gray-700 ml-4 list-disc"
-          dangerouslySetInnerHTML={{ __html: content }}
-        />,
+        <li key={key++} className="text-sm text-gray-700 ml-4 list-disc">
+          {renderInline(line.slice(2))}
+        </li>,
       );
     } else if (line.trim() === "") {
       elements.push(<div key={key++} className="h-1" />);
     } else {
-      const content = line
-        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-        .replace(/_(.*?)_/g, "<em>$1</em>");
       elements.push(
-        <p
-          key={key++}
-          className="text-sm text-gray-700"
-          dangerouslySetInnerHTML={{ __html: content }}
-        />,
+        <p key={key++} className="text-sm text-gray-700">
+          {renderInline(line)}
+        </p>,
       );
     }
   }

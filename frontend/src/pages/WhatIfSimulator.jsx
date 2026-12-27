@@ -96,13 +96,17 @@ export default function WhatIfSimulator() {
       existing_emis: userProfile?.existing_emis || 5000,
       loan_amount: 500000,
       tenure_months: 36,
-      credit_score: 650,
+      credit_score: userProfile?.credit_score || 650,
     }),
     [userProfile],
   );
 
-  // What-if scenario (modified values)
+  // What-if scenario (modified values; sync when userProfile finishes loading)
   const [whatIfScenario, setWhatIfScenario] = useState({ ...baseScenario });
+
+  useEffect(() => {
+    setWhatIfScenario({ ...baseScenario });
+  }, [baseScenario]);
 
   const [baseResult, setBaseResult] = useState(null);
   const [whatIfResult, setWhatIfResult] = useState(null);
@@ -171,7 +175,12 @@ export default function WhatIfSimulator() {
     setWhatIfScenario({ ...baseScenario });
   };
 
-  const getChangeIndicator = (baseValue, newValue, isPercentage = false) => {
+  const getChangeIndicator = (
+    baseValue,
+    newValue,
+    isPercentage = false,
+    higherIsBetter = false,
+  ) => {
     const base = Number(baseValue) || 0;
     const newVal = Number(newValue) || 0;
     const diff = newVal - base;
@@ -181,16 +190,17 @@ export default function WhatIfSimulator() {
       return { icon: Minus, color: "text-stone-500", text: "No change" };
     }
 
+    const isGood = higherIsBetter ? diff > 0 : diff < 0;
     if (diff > 0) {
       return {
         icon: ArrowUp,
-        color: "text-red-500",
+        color: isGood ? "text-green-500" : "text-red-500",
         text: `+${isPercentage ? safeToFixed(diff, 1) + "%" : formatCurrency(diff)} (${safeToFixed(percentChange, 1)}%)`,
       };
     } else {
       return {
         icon: ArrowDown,
-        color: "text-green-500",
+        color: isGood ? "text-green-500" : "text-red-500",
         text: `${isPercentage ? safeToFixed(diff, 1) + "%" : formatCurrency(diff)} (${safeToFixed(percentChange, 1)}%)`,
       };
     }

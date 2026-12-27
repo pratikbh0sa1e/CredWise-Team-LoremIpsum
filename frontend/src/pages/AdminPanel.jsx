@@ -23,7 +23,26 @@ export default function AdminPanel() {
   const [selectedUser, setSelectedUser] = useState(null);
   const [newCreditScore, setNewCreditScore] = useState("");
 
-  // Check if user is admin
+  const loadUserProfiles = async () => {
+    try {
+      setLoading(true);
+      const response = await apiEndpoints.getAdminProfiles();
+      setUserProfiles(response.data.profiles || []);
+    } catch (error) {
+      debug.error("Error loading user profiles:", error);
+      toast.error("Failed to load user profiles");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user?.is_admin) {
+      loadUserProfiles();
+    }
+  }, [user?.is_admin]);
+
+  // Check if user is admin (after all hooks to obey Rules of Hooks)
   if (!user?.is_admin) {
     return (
       <div className="min-h-screen bg-background py-8">
@@ -46,32 +65,15 @@ export default function AdminPanel() {
     );
   }
 
-  useEffect(() => {
-    loadUserProfiles();
-  }, []);
-
-  const loadUserProfiles = async () => {
-    try {
-      setLoading(true);
-      const response = await apiEndpoints.getAdminProfiles();
-      setUserProfiles(response.data.profiles || []);
-    } catch (error) {
-      debug.error("Error loading user profiles:", error);
-      toast.error("Failed to load user profiles");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const updateCreditScore = async () => {
     if (!selectedUser || !newCreditScore) {
       toast.error("Please select a user and enter a credit score");
       return;
     }
 
-    const score = parseInt(newCreditScore);
-    if (score < 300 || score > 850) {
-      toast.error("Credit score must be between 300 and 850");
+    const score = parseInt(newCreditScore, 10);
+    if (Number.isNaN(score) || score < 300 || score > 900) {
+      toast.error("Credit score must be a valid number between 300 and 900");
       return;
     }
 

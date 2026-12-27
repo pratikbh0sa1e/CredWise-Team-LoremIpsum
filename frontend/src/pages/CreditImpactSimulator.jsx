@@ -313,20 +313,21 @@ export default function CreditImpactSimulator() {
     currentCreditScore,
   ]);
 
-  // Initialize action parameters when action changes
+  // Reset action parameters whenever the user switches to a different action
   useEffect(() => {
-    // Only set default params if not already set (to avoid overwriting loaded state)
-    if (
-      selectedAction &&
-      FINANCIAL_ACTIONS[selectedAction] &&
-      Object.keys(actionParams).length === 0
-    ) {
+    if (selectedAction && FINANCIAL_ACTIONS[selectedAction]) {
       const action = FINANCIAL_ACTIONS[selectedAction];
-      const initialParams = {};
-      action.params.forEach((param) => {
-        initialParams[param.key] = param.default;
-      });
-      setActionParams(initialParams);
+      const actionKeys = (action.params || []).map((p) => p.key);
+      const hasMatchingParams =
+        actionKeys.length > 0 &&
+        actionKeys.every((k) => k in actionParams);
+      if (!hasMatchingParams) {
+        const initialParams = {};
+        action.params.forEach((param) => {
+          initialParams[param.key] = param.default;
+        });
+        setActionParams(initialParams);
+      }
     }
   }, [selectedAction]);
 
@@ -741,14 +742,14 @@ export default function CreditImpactSimulator() {
                                   <div className="space-y-2">
                                     <div className="flex justify-between items-center">
                                       <span className="text-sm font-semibold text-primary">
-                                        {actionParams[param.key] ||
+                                        {actionParams[param.key] ??
                                           param.default}
                                         {param.key.includes("percent") && "%"}
                                       </span>
                                     </div>
                                     <Slider
                                       value={[
-                                        actionParams[param.key] ||
+                                        actionParams[param.key] ??
                                           param.default,
                                       ]}
                                       onValueChange={(value) =>
@@ -764,7 +765,7 @@ export default function CreditImpactSimulator() {
                                 {param.type === "select" && (
                                   <select
                                     value={
-                                      actionParams[param.key] || param.default
+                                      actionParams[param.key] ?? param.default
                                     }
                                     onChange={(e) =>
                                       handleParamChange(

@@ -227,7 +227,7 @@ export default function EligibilityChecker() {
     monthly_income: userProfile?.monthly_income || 75000,
     monthly_expenses: userProfile?.monthly_expenses || 35000,
     existing_emis: userProfile?.existing_emis || 5000,
-    credit_score: 650,
+    credit_score: userProfile?.credit_score || 650,
   });
 
   const [eligibilityResult, setEligibilityResult] = useState(null);
@@ -277,9 +277,23 @@ export default function EligibilityChecker() {
       safeDivision(formData.existing_emis, formData.monthly_income) * 100;
     const expenseRatio =
       safeDivision(formData.monthly_expenses, formData.monthly_income) * 100;
+    const defaultRates = {
+      home: 8.75,
+      car: 9.5,
+      education: 10.5,
+      business: 13.5,
+      personal: 12.5,
+    };
+    const r = (defaultRates[formData.loan_type] || 12.5) / (12 * 100);
+    const n = Math.max(1, Number(formData.tenure_months) || 36);
+    const p = Math.max(0, Number(formData.loan_amount) || 0);
+    const estimatedNewEmi =
+      r > 0 && p > 0
+        ? (p * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1)
+        : safeDivision(p, n);
     const totalCommitment =
       safeDivision(
-        formData.existing_emis + formData.loan_amount * 0.02,
+        formData.existing_emis + estimatedNewEmi,
         formData.monthly_income,
       ) * 100;
 

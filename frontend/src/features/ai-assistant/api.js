@@ -32,21 +32,18 @@ export async function sendChatMessage(
 export function streamChatMessage(
   message,
   sessionId = null,
-  userId = null,
+  _userId = null,
   includeContext = true,
   onToken,
   onEnd,
   onError,
 ) {
   const token = localStorage.getItem("credwise_token");
+  const baseUrl =
+    import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api";
+  const url = `${baseUrl}${AI_ASSISTANT_BASE}/chat/stream`;
 
-  // Use fetch with ReadableStream for SSE
-  // Note: VITE_API_URL already includes /api, but we need to ensure the path is correct
-  const baseUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
-  const url = new URL(`${baseUrl}${AI_ASSISTANT_BASE}/chat/stream`);
-  if (userId) url.searchParams.append("user_id", userId);
-
-  fetch(url.toString(), {
+  fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

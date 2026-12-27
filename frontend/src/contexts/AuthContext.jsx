@@ -54,10 +54,18 @@ export const AuthProvider = ({ children }) => {
               refresh_token: refreshToken,
             });
 
-            const { access_token, user: userData } = response.data;
+            const {
+              access_token,
+              refresh_token: new_refresh_token,
+              user: userData,
+            } = response.data;
             setToken(access_token);
             setUser(userData);
             localStorage.setItem("credwise_token", access_token);
+            if (new_refresh_token) {
+              setRefreshToken(new_refresh_token);
+              localStorage.setItem("credwise_refresh_token", new_refresh_token);
+            }
 
             // Retry the original request with new token
             originalRequest.headers["Authorization"] = `Bearer ${access_token}`;
@@ -183,9 +191,8 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem("credwise_refresh_token");
       delete api.defaults.headers.common["Authorization"];
 
-      // Clear UI state but preserve user-specific data (onboarding completion, etc.)
-      // Profile data will be fetched fresh from DB on next login
-      resetStore();
+      // Clear all persisted store data on logout
+      fullResetStore();
 
       toast.success("Logged out successfully");
     }
@@ -200,11 +207,19 @@ export const AuthProvider = ({ children }) => {
       const response = await api.post("/auth/refresh", {
         refresh_token: refreshToken,
       });
-      const { access_token, user: userData } = response.data;
+      const {
+        access_token,
+        refresh_token: new_refresh_token,
+        user: userData,
+      } = response.data;
 
       setToken(access_token);
       setUser(userData);
       localStorage.setItem("credwise_token", access_token);
+      if (new_refresh_token) {
+        setRefreshToken(new_refresh_token);
+        localStorage.setItem("credwise_refresh_token", new_refresh_token);
+      }
 
       return access_token;
     } catch (error) {

@@ -21,6 +21,7 @@ import {
   safeToFixed,
   safeDivision,
   safeCalculation,
+  calculateEMI,
 } from "../lib/utils";
 import { apiEndpoints } from "../lib/api";
 import debug from "../lib/debug";
@@ -156,23 +157,52 @@ export default function EMICalculator() {
       ]
     : [];
 
-  const yearlyBreakdown = emiResult
-    ? Array.from({ length: Math.ceil(tenure[0] / 12) }, (_, year) => {
-        const yearNumber = year + 1;
-        const monthsInYear = Math.min(12, tenure[0] - year * 12);
-        const yearlyEMI = emiResult.monthly_emi * monthsInYear;
-        const yearlyInterest =
-          (emiResult.total_interest / tenure[0]) * monthsInYear;
-        const yearlyPrincipal = yearlyEMI - yearlyInterest;
+  // True month-by-month reducing-balance amortization breakdown per year
+  const yearlyBreakdown = (() => {
+    if (!emiResult || !emiResult.principal || !tenure[0]) return [];
+    const monthlyRate = interestRate[0] / (12 * 100);
+    const totalMonths = tenure[0];
+    let balance = emiResult.principal;
+    const years = [];
 
-        return {
-          year: `Year ${yearNumber}`,
-          principal: yearlyPrincipal,
-          interest: yearlyInterest,
-          total: yearlyEMI,
-        };
-      })
-    : [];
+    for (let y = 0; y < Math.ceil(totalMonths / 12); y++) {
+      const monthsInYear = Math.min(12, totalMonths - y * 12);
+      let yearlyInterest = 0;
+      let yearlyPrincipal = 0;
+
+      for (let m = 0; m < monthsInYear; m++) {
+        const interestForMonth = balance * monthlyRate;
+        const principalForMonth = Math.min(
+          balance,
+          emiResult.monthly_emi - interestForMonth,
+        );
+        yearlyInterest += interestForMonth;
+        yearlyPrincipal += principalForMonth;
+        balance = Math.max(0, balance - principalForMonth);
+      }
+
+      years.push({
+        year: `Year ${y + 1}`,
+        principal: Math.round(yearlyPrincipal),
+        interest: Math.round(yearlyInterest),
+        total: Math.round(yearlyPrincipal + yearlyInterest),
+      });
+    }
+    return years;
+  })();
+
+  // Exact interest savings if tenure is reduced by 12 months
+  const oneYearSavings = (() => {
+    if (!emiResult || tenure[0] <= 12) return 0;
+    const shorterTenure = tenure[0] - 12;
+    const shorterEmi = calculateEMI(
+      emiResult.principal,
+      interestRate[0],
+      shorterTenure,
+    );
+    const shorterTotalInterest = shorterEmi * shorterTenure - emiResult.principal;
+    return Math.max(0, Math.round(emiResult.total_interest - shorterTotalInterest));
+  })();
 
   return (
     <div className="min-h-screen bg-background py-8">
@@ -524,9 +554,7 @@ export default function EMICalculator() {
                         </h4>
                         <p className="text-sm text-orange-700">
                           Reducing tenure by 1 year can save ₹
-                          {formatNumber(
-                            Math.round(emiResult.total_interest * 0.1),
-                          )}
+                          {formatNumber(oneYearSavings)}{" "}
                           in interest.
                         </p>
                       </div>

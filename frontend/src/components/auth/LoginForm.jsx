@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Eye,
   EyeOff,
@@ -35,6 +35,15 @@ const LoginForm = ({
   const [errorTimestamp, setErrorTimestamp] = useState(null); // Track when error was set
   const [showColdStartWarning, setShowColdStartWarning] = useState(false);
   const [coldStartTimer, setColdStartTimer] = useState(0);
+  const coldStartIntervalRef = useRef(null);
+  const coldStartTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (coldStartTimeoutRef.current) clearTimeout(coldStartTimeoutRef.current);
+      if (coldStartIntervalRef.current) clearInterval(coldStartIntervalRef.current);
+    };
+  }, []);
 
   // Persistent error handling - restore error from localStorage if it exists
   useEffect(() => {
@@ -183,15 +192,11 @@ const LoginForm = ({
     setLoginError(""); // Clear previous login errors
 
     // Show cold start warning after 5 seconds (judges might skip landing page)
-    const coldStartTimeout = setTimeout(() => {
+    coldStartTimeoutRef.current = setTimeout(() => {
       setShowColdStartWarning(true);
-      // Start timer
-      const timerInterval = setInterval(() => {
+      coldStartIntervalRef.current = setInterval(() => {
         setColdStartTimer((prev) => prev + 1);
       }, 1000);
-
-      // Store interval ID to clear it later
-      window.coldStartTimerInterval = timerInterval;
     }, 5000);
 
     try {
@@ -203,9 +208,10 @@ const LoginForm = ({
       );
 
       // Clear cold start warning and timer
-      clearTimeout(coldStartTimeout);
-      if (window.coldStartTimerInterval) {
-        clearInterval(window.coldStartTimerInterval);
+      if (coldStartTimeoutRef.current) clearTimeout(coldStartTimeoutRef.current);
+      if (coldStartIntervalRef.current) {
+        clearInterval(coldStartIntervalRef.current);
+        coldStartIntervalRef.current = null;
       }
       setShowColdStartWarning(false);
       setColdStartTimer(0);
@@ -294,8 +300,6 @@ const LoginForm = ({
         className="space-y-6"
         noValidate
         autoComplete="off"
-        method="post"
-        action="javascript:void(0);"
       >
         {/* Enhanced Login Error Display */}
         {loginError && (

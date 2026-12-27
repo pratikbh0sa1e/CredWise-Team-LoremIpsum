@@ -21,8 +21,8 @@ const AuthPage = () => {
     }
   }, [isAuthenticated, shouldRedirect]);
 
-  // Redirect if already authenticated and not during login process
-  if (isAuthenticated && !loading && shouldRedirect) {
+  // Redirect authenticated users to dashboard once not actively submitting
+  if (isAuthenticated && !loading) {
     return <Navigate to="/dashboard" replace />;
   }
 
