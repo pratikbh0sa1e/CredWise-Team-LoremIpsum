@@ -13,7 +13,7 @@ CredWise is an innovative web-based platform designed to democratize financial l
 - **Interactive tools** help users simulate financial scenarios, calculate EMIs, and compare loan products
 - **Credit Impact Simulator** allows users to predict how financial actions will affect their credit scores
 - **Real-time dashboards** track credit score trends and provide actionable financial guidance
-- **AI Financial Assistant** powered by Gemini 1.5 Flash answers financial questions with RAG document support
+- **AI Financial Assistant** powered by Gemini Flash answers financial questions with RAG document support
 
 ### **How It Helps Address SDG Goals?**
 
@@ -89,6 +89,8 @@ Password: admin123
 
 📽️ **[Watch the Complete Demo](https://drive.google.com/file/d/1k4MT1a0mZ7u020FvPz6cWfM9Yed4e9eV/view?usp=sharing)**
 
+> A local 1080p walkthrough video (`credwise.mp4`, ~48s) can be generated with Playwright CLI + FFmpeg (gitignored).
+
 ---
 
 ## **🛠️ Tech Stack & Architecture**
@@ -135,10 +137,10 @@ Password: admin123
 
 CredWise uses a suite of free Google technologies for AI, analytics, and security.
 
-### **🤖 Google Gemini 1.5 Flash (AI Assistant)**
+### **🤖 Google Gemini Flash (AI Assistant)**
 
 - **What it does**: Powers the CredWise AI Financial Assistant chatbot
-- **Model**: `gemini-1.5-flash` — fast, capable, generous free tier
+- **Model**: Configurable via `GEMINI_MODEL` (default: `gemini-3.1-flash-lite-preview`)
 - **Integration**: LangChain `ChatGoogleGenerativeAI` inside a LangGraph agent
 - **Fallback**: Groq LLaMA is kept as automatic fallback if Gemini quota is hit
 - **Switch**: Set `LLM_PROVIDER=groq` in `backend/.env` to use Groq instead
@@ -185,7 +187,7 @@ CredWise uses a suite of free Google technologies for AI, analytics, and securit
 │  bcrypt + JWT Auth → Verify & Issue Access/Refresh Tokens    │
 │  reCAPTCHA Verify → Score Check                              │
 │  JWT Issue → CredWise Access + Refresh Tokens                │
-│  LangGraph Agent → Gemini 1.5 Flash (Groq fallback)          │
+│  LangGraph Agent → Gemini Flash (Groq fallback)              │
 │  scikit-learn → Credit Scoring & Forecasting Models          │
 └──────────────────────┬───────────────────────────────────────┘
                        │
@@ -209,7 +211,7 @@ CredWise uses a suite of free Google technologies for AI, analytics, and securit
 | Eligibility Forecasting | Forecast loan eligibility over time         | scikit-learn ensemble                                   |
 | Fraud Detection         | Detect suspicious activity patterns         | Isolation Forest                                        |
 | Market Intelligence     | Competitive rate analysis                   | Rule-based + ML                                         |
-| AI Financial Assistant  | Natural language financial Q&A              | Gemini 1.5 Flash via LangGraph                          |
+| AI Financial Assistant  | Natural language financial Q&A              | Gemini Flash via LangGraph                              |
 | RAG Pipeline            | Document-grounded answers                   | sentence-transformers + MongoDB vector search           |
 
 ---
@@ -269,7 +271,7 @@ JWT_SECRET_KEY=your_jwt_secret
 GROQ_API_KEY=your_groq_key
 LLM_PROVIDER=gemini          # or "groq"
 GEMINI_API_KEY=your_gemini_key
-GEMINI_MODEL=gemini-1.5-flash
+GEMINI_MODEL=gemini-3.1-flash-lite-preview
 RECAPTCHA_SECRET_KEY=your_recaptcha_secret
 UPSTASH_REDIS_REST_URL=your_upstash_url
 UPSTASH_REDIS_REST_TOKEN=your_upstash_token
@@ -288,7 +290,7 @@ VITE_RECAPTCHA_SITE_KEY=your_recaptcha_site_key
 
 - **API Success Rate**: 100% (all endpoints operational)
 - **ML Model Accuracy**: 87%+ AUC for credit scoring
-- **AI Response Time**: <2s average (Gemini 1.5 Flash)
+- **AI Response Time**: <2s average (Gemini Flash)
 - **Auth**: JWT-based email/password authentication with bcrypt hashing
 - **Security**: reCAPTCHA v3 + bcrypt + JWT
 

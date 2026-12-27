@@ -325,5 +325,5 @@ export class MockApiService {
 
 // Configuration flag to enable/disable mock data
 export const USE_MOCK_DATA =
-  process.env.NODE_ENV === "development" &&
-  process.env.VITE_USE_MOCK_DATA === "true";
+  import.meta.env.DEV &&
+  import.meta.env.VITE_USE_MOCK_DATA === "true";

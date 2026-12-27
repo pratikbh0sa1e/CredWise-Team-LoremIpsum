@@ -22,7 +22,7 @@ GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 
 def _build_gemini(temperature: float = 0.3):
-    """Build Gemini 1.5 Flash LLM instance."""
+    """Build Gemini LLM instance from GEMINI_MODEL env var."""
     from langchain_google_genai import ChatGoogleGenerativeAI
     return ChatGoogleGenerativeAI(
         model=GEMINI_MODEL,
@@ -45,7 +45,7 @@ def _build_groq(temperature: float = 0.3):
 def get_llm(temperature: float = 0.3):
     """
     Get the configured LLM.
-    - LLM_PROVIDER=gemini → Gemini 1.5 Flash (default)
+    - LLM_PROVIDER=gemini → Gemini (GEMINI_MODEL, default)
     - LLM_PROVIDER=groq   → Groq
     Falls back to Groq if Gemini key is missing.
     """

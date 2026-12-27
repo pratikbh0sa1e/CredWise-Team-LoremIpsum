@@ -30,7 +30,7 @@ class GeminiAdvisorClient:
 
     def __init__(self):
         self.api_key = os.environ.get("GEMINI_API_KEY")
-        self.model_name = "gemini-1.5-flash"
+        self.model_name = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite-preview")
         self._client = None
         self._available = False
         self._initialize()
