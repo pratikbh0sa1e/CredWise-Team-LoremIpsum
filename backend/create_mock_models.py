@@ -39,9 +39,9 @@ def create_mock_models():
         'is_trained': True
     }
     
-    # Create minimal training data
+    # Create minimal training data (22 features: 10 base + 6 temporal + 1 horizon + 5 loan types)
     print("📊 Creating minimal training data...")
-    X_mock = np.random.rand(100, 21)  # 100 samples, 21 features
+    X_mock = np.random.rand(100, 22)  # 100 samples, 22 features
     y_mock = np.random.rand(100)
     
     # Fit scalers

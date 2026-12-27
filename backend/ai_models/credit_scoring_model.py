@@ -200,15 +200,10 @@ class CreditScoringModel:
         
         base_score = sum(score_components.values())
         
-        # Map weighted score (0-100 range) to FICO range (300-850)
-        # base_score of 0 → 300, base_score of 100 → 850
-        fico_score = 300 + (base_score / 100) * 550
-        
-        # Add small controlled randomness for realism
-        random_variation = np.random.normal(0, 15)
-        
-        predicted_score = fico_score + random_variation
-        predicted_score = max(300, min(850, predicted_score))
+        # Map weighted score (0-100 range) to Indian CIBIL range (300-900)
+        # base_score of 0 → 300, base_score of 100 → 900
+        cibil_score = 300 + (base_score / 100) * 600
+        predicted_score = round(max(300, min(900, cibil_score)), 1)
         
         return {
             'predicted_score': predicted_score,
@@ -381,16 +376,18 @@ credit_model = CreditScoringModel()
 
 def initialize_credit_model():
     """Initialize and train the credit scoring model"""
+    from pathlib import Path
+    model_path = str(Path(__file__).parent.parent / 'credit_models.pkl')
     try:
-        # Try to load pre-trained models
-        credit_model.load_models('credit_models.pkl')
-        logger.info("Loaded pre-trained credit models")
-    except:
+        # Try to load pre-trained models using absolute path
+        credit_model.load_models(model_path)
+        logger.info(f"Loaded pre-trained credit models from {model_path}")
+    except Exception as load_err:
         # Train new models if loading fails
-        logger.info("Training new credit models...")
+        logger.info(f"Training new credit models (reason: {load_err})...")
         credit_model.train_models()
         try:
-            credit_model.save_models('credit_models.pkl')
+            credit_model.save_models(model_path)
         except Exception as e:
             logger.warning(f"Could not save models: {e}")
     

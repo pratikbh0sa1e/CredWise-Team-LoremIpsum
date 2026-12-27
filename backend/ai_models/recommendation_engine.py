@@ -257,7 +257,7 @@ class PersonalizedRecommendationEngine:
                     "Consider ELSS funds for tax benefits",
                     "Increase investment amount by 10% annually"
                 ],
-                expected_outcome=f"Could accumulate ₹{int(monthly_income * 0.15 * 12 * 20 * 1.12):,} in 20 years"
+                expected_outcome=f"Could accumulate ₹{int((monthly_income * 0.15) * ((((1 + 0.01) ** 240) - 1) / 0.01) * 1.01):,} in 20 years (est. 12% p.a. SIP)"
             ))
         
         # Insurance recommendations

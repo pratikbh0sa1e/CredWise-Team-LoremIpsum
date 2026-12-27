@@ -211,7 +211,9 @@ class MarketIntelligenceEngine:
     def analyze_market_opportunity(self, user_profile: Dict, loan_request: Dict) -> Dict:
         """Analyze market opportunity for specific user and loan request"""
         
-        loan_type = loan_request.get('loan_type', 'personal')
+        loan_type = loan_request.get('loan_type', 'personal_loan')
+        if loan_type in ('personal', 'home', 'education', 'business', 'car'):
+            loan_type = f"{loan_type}_loan"
         loan_amount = loan_request.get('loan_amount', 500000)
         user_segment = self._identify_user_segment(user_profile)
         

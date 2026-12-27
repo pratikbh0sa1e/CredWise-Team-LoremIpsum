@@ -225,7 +225,7 @@ class FraudDetectionEngine:
         employment_type = user_data.get('employment_type', 'salaried')
         
         # Check for unrealistic expense patterns
-        if monthly_expenses > 0:
+        if monthly_expenses > 0 and monthly_income > 0:
             expense_ratio = monthly_expenses / monthly_income
             
             # Too low expenses (might be hiding true expenses)
@@ -251,7 +251,7 @@ class FraudDetectionEngine:
                 ))
         
         # Check EMI patterns
-        if existing_emis > 0:
+        if existing_emis > 0 and monthly_income > 0:
             emi_ratio = existing_emis / monthly_income
             if emi_ratio > 0.6:  # More than 60% of income in EMIs
                 alerts.append(FraudAlert(
@@ -388,20 +388,19 @@ class FraudDetectionEngine:
         return np.mean(consistency_checks) if consistency_checks else 0.5
     
     def _generate_user_hash(self, user_data: Dict) -> str:
-        """Generate hash for user identification (simplified)"""
-        identifier = f"{user_data.get('name', '')}{user_data.get('email', '')}{user_data.get('age', 0)}"
-        return hashlib.md5(identifier.encode()).hexdigest()
+        """Generate SHA-256 hash for user identification."""
+        identifier = f"{user_data.get('name', '').strip().lower()}|{user_data.get('email', '').strip().lower()}|{user_data.get('age', 0)}"
+        return hashlib.sha256(identifier.encode("utf-8")).hexdigest()
     
     def _is_suspicious_ip(self, ip_address: str) -> bool:
-        """Check if IP address is suspicious (simplified)"""
-        # In production, this would check against known fraud IP databases
-        suspicious_patterns = [
-            '10.0.0.',  # Local network (might indicate testing)
-            '192.168.',  # Local network
-            '127.0.0.'   # Localhost
-        ]
-        
-        return any(ip_address.startswith(pattern) for pattern in suspicious_patterns)
+        """Check if IP address is suspicious (external threat intel hook in production)."""
+        if not ip_address:
+            return False
+        # Do not flag local/private development addresses as fraud
+        local_prefixes = ('10.', '192.168.', '127.', '::1', 'localhost')
+        if any(ip_address.startswith(prefix) for prefix in local_prefixes):
+            return False
+        return False
     
     def _group_alerts_by_type(self, alerts: List[FraudAlert]) -> Dict[str, int]:
         """Group alerts by fraud type"""

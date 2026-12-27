@@ -332,8 +332,8 @@ class SmartEligibilityForecaster:
         """Calculate loan eligibility probability based on financial state"""
         params = self.loan_parameters[loan_type]
         
-        # Income requirement
-        income_score = min(financial_state['monthly_income'] / params['min_income'], 2.0)
+        # Income requirement (capped at 1.0 so its 25% weight doesn't saturate probability at 1.0)
+        income_score = min(financial_state['monthly_income'] / params['min_income'], 1.0)
         
         # Credit score requirement
         credit_score = financial_state['credit_score']
@@ -470,74 +470,86 @@ class SmartEligibilityForecaster:
         loan_type_encoded = pd.get_dummies(data['loan_type'], prefix='loan_type')
         X = pd.concat([X, loan_type_encoded], axis=1)
         
-        # Scale features
+        # Train/test split so reported metrics reflect held-out generalization
+        from sklearn.model_selection import train_test_split
+        X_train, X_test, y_elig_train, y_elig_test, y_amt_train, y_amt_test, y_rate_train, y_rate_test = train_test_split(
+            X,
+            data['eligibility_probability'],
+            data['max_loan_amount'],
+            data['estimated_interest_rate'],
+            test_size=0.2,
+            random_state=42,
+        )
+
+        # Scale features on training fold only
         self.feature_scalers['main'] = StandardScaler()
-        X_scaled = self.feature_scalers['main'].fit_transform(X)
-        X_scaled = pd.DataFrame(X_scaled, columns=X.columns)
+        X_train_scaled = pd.DataFrame(
+            self.feature_scalers['main'].fit_transform(X_train),
+            columns=X.columns,
+        )
+        X_test_scaled = pd.DataFrame(
+            self.feature_scalers['main'].transform(X_test),
+            columns=X.columns,
+        )
         
         results = {}
+        rf_params = dict(n_estimators=50, max_depth=14, min_samples_leaf=5, random_state=42, n_jobs=-1)
         
         # Train eligibility probability models
         logger.info("Training eligibility probability models...")
-        y_eligibility = data['eligibility_probability']
-        
         self.eligibility_models = {
-            'random_forest': RandomForestRegressor(n_estimators=100, random_state=42),
-            'gradient_boosting': GradientBoostingRegressor(n_estimators=100, random_state=42),
+            'random_forest': RandomForestRegressor(**rf_params),
+            'gradient_boosting': GradientBoostingRegressor(n_estimators=80, max_depth=5, random_state=42),
             'linear': LinearRegression()
         }
         
         for name, model in self.eligibility_models.items():
-            model.fit(X_scaled, y_eligibility)
-            y_pred = model.predict(X_scaled)
-            mae = mean_absolute_error(y_eligibility, y_pred)
-            r2 = r2_score(y_eligibility, y_pred)
+            model.fit(X_train_scaled, y_elig_train)
+            y_pred = model.predict(X_test_scaled)
+            mae = mean_absolute_error(y_elig_test, y_pred)
+            r2 = r2_score(y_elig_test, y_pred)
             results[f'eligibility_{name}_mae'] = mae
             results[f'eligibility_{name}_r2'] = r2
-            logger.info(f"Eligibility {name}: MAE={mae:.4f}, R2={r2:.4f}")
+            logger.info(f"Eligibility {name} (test): MAE={mae:.4f}, R2={r2:.4f}")
         
         # Train loan amount models
         logger.info("Training loan amount models...")
-        y_amount = data['max_loan_amount']
-        
-        # Scale target
+        # Scale target on training fold only
         self.target_scalers['amount'] = MinMaxScaler()
-        y_amount_scaled = self.target_scalers['amount'].fit_transform(y_amount.values.reshape(-1, 1)).flatten()
+        y_amt_train_scaled = self.target_scalers['amount'].fit_transform(y_amt_train.values.reshape(-1, 1)).flatten()
         
         self.amount_models = {
-            'random_forest': RandomForestRegressor(n_estimators=100, random_state=42),
-            'gradient_boosting': GradientBoostingRegressor(n_estimators=100, random_state=42),
+            'random_forest': RandomForestRegressor(**rf_params),
+            'gradient_boosting': GradientBoostingRegressor(n_estimators=80, max_depth=5, random_state=42),
             'linear': LinearRegression()
         }
         
         for name, model in self.amount_models.items():
-            model.fit(X_scaled, y_amount_scaled)
-            y_pred_scaled = model.predict(X_scaled)
+            model.fit(X_train_scaled, y_amt_train_scaled)
+            y_pred_scaled = model.predict(X_test_scaled)
             y_pred = self.target_scalers['amount'].inverse_transform(y_pred_scaled.reshape(-1, 1)).flatten()
-            mae = mean_absolute_error(y_amount, y_pred)
-            r2 = r2_score(y_amount, y_pred)
+            mae = mean_absolute_error(y_amt_test, y_pred)
+            r2 = r2_score(y_amt_test, y_pred)
             results[f'amount_{name}_mae'] = mae
             results[f'amount_{name}_r2'] = r2
-            logger.info(f"Amount {name}: MAE={mae:.0f}, R2={r2:.4f}")
+            logger.info(f"Amount {name} (test): MAE={mae:.0f}, R2={r2:.4f}")
         
         # Train interest rate models
         logger.info("Training interest rate models...")
-        y_rate = data['estimated_interest_rate']
-        
         self.rate_models = {
-            'random_forest': RandomForestRegressor(n_estimators=100, random_state=42),
-            'gradient_boosting': GradientBoostingRegressor(n_estimators=100, random_state=42),
+            'random_forest': RandomForestRegressor(**rf_params),
+            'gradient_boosting': GradientBoostingRegressor(n_estimators=80, max_depth=5, random_state=42),
             'linear': LinearRegression()
         }
         
         for name, model in self.rate_models.items():
-            model.fit(X_scaled, y_rate)
-            y_pred = model.predict(X_scaled)
-            mae = mean_absolute_error(y_rate, y_pred)
-            r2 = r2_score(y_rate, y_pred)
+            model.fit(X_train_scaled, y_rate_train)
+            y_pred = model.predict(X_test_scaled)
+            mae = mean_absolute_error(y_rate_test, y_pred)
+            r2 = r2_score(y_rate_test, y_pred)
             results[f'rate_{name}_mae'] = mae
             results[f'rate_{name}_r2'] = r2
-            logger.info(f"Rate {name}: MAE={mae:.4f}, R2={r2:.4f}")
+            logger.info(f"Rate {name} (test): MAE={mae:.4f}, R2={r2:.4f}")
         
         self.is_trained = True
         logger.info("Model training completed successfully!")
@@ -562,22 +574,23 @@ class SmartEligibilityForecaster:
         
         for loan_type in loan_types:
             for horizon in horizons:
-                # Prepare input features
+                # Prepare scaled features for model inference and raw values for rule-based explanations
                 features = self._prepare_features(user_profile, loan_type, horizon.value)
+                raw_features = self._extract_raw_features(user_profile, horizon.value)
                 
                 # Make predictions using ensemble
                 eligibility_prob = self._predict_ensemble(self.eligibility_models, features)
                 max_amount = self._predict_ensemble(self.amount_models, features, scale_target='amount')
                 interest_rate = self._predict_ensemble(self.rate_models, features)
                 
-                # Calculate confidence score
-                confidence = self._calculate_confidence_score(features, loan_type, horizon.value)
+                # Calculate confidence score using RAW (unscaled) features
+                confidence = self._calculate_confidence_score(raw_features, loan_type, horizon.value)
                 
                 # Determine eligibility status
                 status = self._get_eligibility_status(eligibility_prob)
                 
-                # Identify key factors
-                key_factors = self._identify_key_factors(features, loan_type)
+                # Identify key factors using RAW (unscaled) features
+                key_factors = self._identify_key_factors(raw_features, loan_type)
                 
                 # Calculate improvement potential
                 improvement_potential = self._calculate_improvement_potential(user_profile, loan_type)
@@ -727,10 +740,11 @@ class SmartEligibilityForecaster:
             impact = improved_prob - current_prob
             
             if impact > 0.01:  # Include minor improvements (>1%)
+                changed_key, target_val = next(iter(scenario['changes'].items()))
                 path = ImprovementPath(
                     factor=scenario['factor'],
-                    current_value=list(scenario['changes'].values())[0] / 1.2 if 'income' in scenario['factor'].lower() else list(user_profile.values())[0],
-                    target_value=list(scenario['changes'].values())[0],
+                    current_value=float(user_profile.get(changed_key, 0) or 0),
+                    target_value=float(target_val),
                     timeline_months=scenario['timeline'],
                     impact_on_eligibility=impact,
                     action_items=scenario['actions']
@@ -807,6 +821,22 @@ class SmartEligibilityForecaster:
         
         return features_array[0]
     
+    def _extract_raw_features(self, user_profile: Dict, horizon_months: int) -> np.ndarray:
+        """Extract raw unscaled base features (indices 0..9) for confidence & explanation checks."""
+        future_state = self._project_future_state(user_profile, horizon_months)
+        return np.array([
+            future_state.get('monthly_income', user_profile.get('monthly_income', 50000)),
+            future_state.get('monthly_expenses', user_profile.get('monthly_expenses', 25000)),
+            future_state.get('existing_emis', user_profile.get('existing_emis', 0)),
+            future_state.get('age', user_profile.get('age', 30)),
+            future_state.get('employment_stability', user_profile.get('employment_stability', 2)),
+            future_state.get('credit_history_length', user_profile.get('credit_history_length', 5)),
+            future_state.get('payment_history_score', user_profile.get('payment_history_score', 85)),
+            future_state.get('credit_utilization_ratio', user_profile.get('credit_utilization_ratio', 25)),
+            future_state.get('debt_to_income_ratio', user_profile.get('debt_to_income_ratio', 20)),
+            future_state.get('credit_score', user_profile.get('credit_score', 650)),
+        ], dtype=float)
+
     def _predict_ensemble(self, models: Dict, features: np.ndarray, 
                          scale_target: Optional[str] = None) -> float:
         """Make ensemble prediction"""
@@ -1078,9 +1108,4 @@ def initialize_eligibility_forecaster():
         logger.error(f"Failed to initialize eligibility forecasting system: {e}")
         return False
 
-# Auto-initialize when imported (but handle errors gracefully)
-if __name__ != "__main__":
-    try:
-        initialize_eligibility_forecaster()
-    except Exception as e:
-        logger.warning(f"Could not auto-initialize forecasting system: {e}")
+# Explicit initialization is called once in server.py startup (avoid double 1.2GB loads on import)
