@@ -4,7 +4,6 @@
  */
 
 import { api } from "../../lib/api";
-import { startTrace } from "../../lib/firebase";
 
 const AI_ASSISTANT_BASE = "/v2/ai-assistant";
 
@@ -17,20 +16,13 @@ export async function sendChatMessage(
   userId = null,
   includeContext = true,
 ) {
-  const t = startTrace("ai_chat_response");
   const params = userId ? `?user_id=${userId}` : "";
-  try {
-    const response = await api.post(`${AI_ASSISTANT_BASE}/chat${params}`, {
-      message,
-      session_id: sessionId,
-      include_context: includeContext,
-    });
-    t.stop();
-    return response.data;
-  } catch (e) {
-    t.stop();
-    throw e;
-  }
+  const response = await api.post(`${AI_ASSISTANT_BASE}/chat${params}`, {
+    message,
+    session_id: sessionId,
+    include_context: includeContext,
+  });
+  return response.data;
 }
 
 /**
@@ -164,22 +156,15 @@ export async function updateSessionTitle(sessionId, title) {
  * Upload a document for RAG
  */
 export async function uploadDocument(file, userId = null) {
-  const t = startTrace("ai_document_upload");
   const formData = new FormData();
   formData.append("file", file);
   const params = userId ? `?user_id=${userId}` : "";
-  try {
-    const response = await api.post(
-      `${AI_ASSISTANT_BASE}/upload${params}`,
-      formData,
-      { headers: { "Content-Type": "multipart/form-data" } },
-    );
-    t.stop();
-    return response.data;
-  } catch (e) {
-    t.stop();
-    throw e;
-  }
+  const response = await api.post(
+    `${AI_ASSISTANT_BASE}/upload${params}`,
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data;
 }
 
 /**

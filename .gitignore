@@ -85,12 +85,6 @@ venv/
 .venv/
 backend/eligibility_forecasting_models.pkl
 
-# Firebase
-backend/firebase-service-account.json
-backend/firebaseConfig.js
-*firebase-service-account*.json
-
-
 # Development tools
 chainlit.md
 .chainlit

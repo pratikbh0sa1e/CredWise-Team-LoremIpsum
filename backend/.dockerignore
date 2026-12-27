@@ -5,10 +5,6 @@ __pycache__/
 .env
 *.log
 
-# Secrets — injected via GCP Secret Manager at runtime
-firebase-service-account.json
-firebaseConfig.js
-
 # Large training/dev-only files not needed at runtime
 credwise_training_data_100k.csv
 credit_scores.json

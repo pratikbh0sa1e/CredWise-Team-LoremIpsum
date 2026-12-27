@@ -57,9 +57,7 @@ CredWise is an innovative web-based platform designed to democratize financial l
 
 ✔ **Smart Forecasting** - Eligibility forecasting with what-if scenarios
 
-✔ **Google Sign-In** - One-click authentication via Firebase
-
-✔ **Secure Data Management** - Firebase Auth + JWT + reCAPTCHA v3 protection
+✔ **Secure Data Management** - JWT + bcrypt + reCAPTCHA v3 protection
 
 ---
 
@@ -83,7 +81,7 @@ Email: admin@credwise.com
 Password: admin123
 ```
 
-> Or use **Continue with Google** for instant access.
+> Use the demo credentials above or create a new account.
 
 ---
 
@@ -135,20 +133,7 @@ Password: admin123
 
 ## **☁️ Google Technologies Integrated**
 
-CredWise uses a suite of free Google/Firebase technologies for authentication, AI, analytics, performance monitoring, and security.
-
-### **🔐 Firebase Authentication**
-
-- **What it does**: Handles user identity — email/password login, signup, and Google Sign-In
-- **Why**: Replaces custom password hashing/storage; Firebase manages security, account locking, and OAuth
-- **Flow**: Firebase issues an ID token → backend verifies it → issues a CredWise JWT for API authorization
-- **Free tier**: Unlimited email/password + Google Sign-In on Spark plan
-
-### **🔑 Google Sign-In (via Firebase)**
-
-- One-click login with any Google account
-- Works alongside standard email/password — not a replacement
-- Frontend uses Firebase SDK popup flow; backend verifies with Firebase Admin SDK
+CredWise uses a suite of free Google technologies for AI, analytics, and security.
 
 ### **🤖 Google Gemini 1.5 Flash (AI Assistant)**
 
@@ -172,15 +157,6 @@ CredWise uses a suite of free Google/Firebase technologies for authentication, A
 - **Setup**: Add `VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX` to `frontend/.env`
 - **Free tier**: Completely free forever
 
-### **⚡ Firebase Performance Monitoring**
-
-- **What it does**: Automatically tracks page load time, FCP, FID, and network requests
-- **Custom traces**:
-  - `ai_chat_response` — measures AI assistant response latency
-  - `ai_document_upload` — measures PDF upload and processing time
-- **Active**: Production only (`import.meta.env.PROD`)
-- **Free tier**: Completely free on Spark plan
-
 ### **🛡️ Google reCAPTCHA v3**
 
 - **What it does**: Invisible bot protection on login and signup forms
@@ -199,15 +175,12 @@ CredWise uses a suite of free Google/Firebase technologies for authentication, A
 
 ### **Summary Table**
 
-| Google Technology       | Category   | Free Tier              | Status        |
-| ----------------------- | ---------- | ---------------------- | ------------- |
-| Firebase Authentication | Auth       | Unlimited (Spark)      | ✅ Integrated |
-| Google Sign-In          | Auth       | Unlimited              | ✅ Integrated |
-| Gemini 1.5 Flash        | AI/LLM     | 15 RPM / 1M tokens/day | ✅ Integrated |
-| Google Analytics 4      | Analytics  | Free forever           | ✅ Integrated |
-| Firebase Performance    | Monitoring | Free (Spark)           | ✅ Integrated |
-| reCAPTCHA v3            | Security   | Free forever           | ✅ Integrated |
-| Google Fonts            | UI         | Free forever           | ✅ Integrated |
+| Google Technology  | Category  | Free Tier              | Status        |
+| ------------------ | --------- | ---------------------- | ------------- |
+| Gemini 1.5 Flash   | AI/LLM    | 15 RPM / 1M tokens/day | ✅ Integrated |
+| Google Analytics 4 | Analytics | Free forever           | ✅ Integrated |
+| reCAPTCHA v3       | Security  | Free forever           | ✅ Integrated |
+| Google Fonts       | UI        | Free forever           | ✅ Integrated |
 
 ---
 
@@ -216,16 +189,15 @@ CredWise uses a suite of free Google/Firebase technologies for authentication, A
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                     React Frontend (Vercel)                   │
-│  Firebase Auth SDK → Google Sign-In / Email Login            │
+│  Email/Password Auth → JWT Access + Refresh Tokens           │
 │  GA4 → Page & Event Tracking                                 │
-│  Firebase Performance → Load & Latency Monitoring            │
 │  reCAPTCHA v3 → Bot Protection on Auth Forms                 │
 └──────────────────────┬───────────────────────────────────────┘
-                       │ Firebase ID Token + reCAPTCHA Token
+                       │ Credentials + reCAPTCHA Token
                        ▼
 ┌──────────────────────────────────────────────────────────────┐
 │                   FastAPI Backend (Render)                    │
-│  Firebase Admin SDK → Verify ID Token                        │
+│  bcrypt + JWT Auth → Verify & Issue Access/Refresh Tokens    │
 │  reCAPTCHA Verify → Score Check                              │
 │  JWT Issue → CredWise Access + Refresh Tokens                │
 │  LangGraph Agent → Gemini 1.5 Flash (Groq fallback)          │
@@ -264,7 +236,6 @@ CredWise uses a suite of free Google/Firebase technologies for authentication, A
 - Node.js 18+ and npm
 - Python 3.10+ with pip
 - MongoDB Atlas account
-- Firebase project (for auth)
 - Google AI Studio API key (for Gemini)
 
 ### **Quick Start**
@@ -283,7 +254,6 @@ cd backend
 pip install -r requirements.txt
 cp .env.example .env
 # Fill in: MONGODB_URL, JWT_SECRET_KEY, GEMINI_API_KEY, GROQ_API_KEY
-# Add firebase-service-account.json to backend/ folder
 python regenerate_models.py
 uvicorn server:app --host 127.0.0.1 --port 8000 --reload
 ```
@@ -294,7 +264,7 @@ uvicorn server:app --host 127.0.0.1 --port 8000 --reload
 cd frontend
 npm install
 cp .env.example .env
-# Fill in: VITE_FIREBASE_*, VITE_GA_MEASUREMENT_ID, VITE_RECAPTCHA_SITE_KEY
+# Fill in: VITE_GA_MEASUREMENT_ID, VITE_RECAPTCHA_SITE_KEY
 npm run dev
 ```
 
@@ -324,12 +294,6 @@ UPSTASH_REDIS_REST_TOKEN=your_upstash_token
 
 ```env
 VITE_API_URL=http://localhost:8000/api
-VITE_FIREBASE_API_KEY=your_firebase_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
 VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX
 VITE_RECAPTCHA_SITE_KEY=your_recaptcha_site_key
 ```
@@ -341,8 +305,8 @@ VITE_RECAPTCHA_SITE_KEY=your_recaptcha_site_key
 - **API Success Rate**: 100% (all endpoints operational)
 - **ML Model Accuracy**: 87%+ AUC for credit scoring
 - **AI Response Time**: <2s average (Gemini 1.5 Flash)
-- **Auth**: Firebase-backed with Google Sign-In support
-- **Security**: reCAPTCHA v3 + Firebase Auth + JWT
+- **Auth**: JWT-based email/password authentication with bcrypt hashing
+- **Security**: reCAPTCHA v3 + bcrypt + JWT
 
 ---
 
@@ -350,13 +314,9 @@ VITE_RECAPTCHA_SITE_KEY=your_recaptcha_site_key
 
 🔹 **Gemini Embeddings** — Replace sentence-transformers with Gemini embeddings for RAG
 
-🔹 **Firebase Storage** — Store user-uploaded documents in Firebase Storage
-
-🔹 **Firestore** — Migrate session/notification data to Firestore for real-time sync
-
 🔹 **Deep Learning Models** — Neural networks for complex credit pattern recognition
 
-🔹 **Mobile App** — React Native with Firebase Auth and offline support
+🔹 **Mobile App** — React Native with offline support
 
 🔹 **Blockchain** — Immutable credit history with smart contract lending
 
@@ -421,4 +381,4 @@ VITE_RECAPTCHA_SITE_KEY=your_recaptcha_site_key
 
 _Empowering financial inclusion through AI-driven transparency and personalized guidance._
 
-**#FinTech #AI #Gemini #Firebase #GoogleCloud #MachineLearning #FinancialInclusion #SDG**
+**#FinTech #AI #Gemini #GoogleCloud #MachineLearning #FinancialInclusion #SDG**

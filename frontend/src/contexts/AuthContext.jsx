@@ -3,13 +3,6 @@ import { api } from "../lib/api";
 import toast from "react-hot-toast";
 import useStore from "../store/useStore";
 import debug from "../lib/debug";
-import {
-  firebaseEmailLogin,
-  firebaseEmailSignup,
-  firebaseGoogleLogin,
-  firebaseSignOut,
-} from "../lib/firebase";
-import { trackLogin, trackSignup, trackLogout } from "../lib/analytics";
 
 const AuthContext = createContext();
 
@@ -108,12 +101,10 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password, rememberMe = false) => {
     try {
-      // Step 1: Authenticate with Firebase
-      const { idToken } = await firebaseEmailLogin(email, password);
-
-      // Step 2: Exchange Firebase ID token for CredWise JWT
-      const response = await api.post("/auth/firebase-verify", {
-        id_token: idToken,
+      const response = await api.post("/auth/login", {
+        email,
+        password,
+        remember_me: rememberMe,
       });
       const { access_token, refresh_token, user: userData } = response.data;
 
@@ -124,25 +115,12 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem("credwise_refresh_token", refresh_token);
 
       toast.success(`Welcome back, ${userData.full_name}!`);
-      trackLogin("email");
       return { success: true };
     } catch (error) {
       debug.error("Login error:", error);
 
-      // Map Firebase error codes to user-friendly messages
-      const firebaseErrors = {
-        "auth/user-not-found": "No account found with this email",
-        "auth/wrong-password": "Incorrect password",
-        "auth/invalid-credential": "Invalid email or password",
-        "auth/too-many-requests": "Too many failed attempts. Try again later",
-        "auth/user-disabled": "This account has been disabled",
-        "auth/invalid-email": "Invalid email address",
-      };
-
       let message = "Login failed";
-      if (error.code && firebaseErrors[error.code]) {
-        message = firebaseErrors[error.code];
-      } else if (error.response?.data?.detail) {
+      if (error.response?.data?.detail) {
         message = error.response.data.detail;
       } else if (error.message) {
         message = error.message;
@@ -152,43 +130,15 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const loginWithGoogle = async () => {
-    try {
-      const { idToken, user: firebaseUser } = await firebaseGoogleLogin();
-      const response = await api.post("/auth/firebase-verify", {
-        id_token: idToken,
-      });
-      const { access_token, refresh_token, user: userData } = response.data;
-
-      setToken(access_token);
-      setRefreshToken(refresh_token);
-      setUser(userData);
-      localStorage.setItem("credwise_token", access_token);
-      localStorage.setItem("credwise_refresh_token", refresh_token);
-
-      toast.success(`Welcome, ${userData.full_name}!`);
-      trackLogin("google");
-      return { success: true };
-    } catch (error) {
-      debug.error("Google login error:", error);
-      const message =
-        error.code === "auth/popup-closed-by-user"
-          ? "Sign-in cancelled"
-          : "Google sign-in failed. Please try again.";
-      return { success: false, error: message };
-    }
-  };
-
   const signup = async (email, password, fullName) => {
     try {
       resetStore();
 
-      // Step 1: Create account in Firebase
-      const { idToken } = await firebaseEmailSignup(email, password, fullName);
-
-      // Step 2: Exchange Firebase ID token for CredWise JWT (auto-creates user in DB)
-      const response = await api.post("/auth/firebase-verify", {
-        id_token: idToken,
+      const response = await api.post("/auth/signup", {
+        email,
+        password,
+        full_name: fullName,
+        confirm_password: password,
       });
       const { access_token, refresh_token, user: userData } = response.data;
 
@@ -199,22 +149,12 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem("credwise_refresh_token", refresh_token);
 
       toast.success(`Welcome to CredWise, ${userData.full_name}!`);
-      trackSignup("email");
       return { success: true };
     } catch (error) {
       debug.error("Signup error:", error);
 
-      const firebaseErrors = {
-        "auth/email-already-in-use":
-          "An account with this email already exists",
-        "auth/weak-password": "Password should be at least 6 characters",
-        "auth/invalid-email": "Invalid email address",
-      };
-
       let message = "Signup failed";
-      if (error.code && firebaseErrors[error.code]) {
-        message = firebaseErrors[error.code];
-      } else if (error.response?.data?.detail) {
+      if (error.response?.data?.detail) {
         message =
           typeof error.response.data.detail === "string"
             ? error.response.data.detail
@@ -232,7 +172,6 @@ export const AuthProvider = ({ children }) => {
       if (refreshToken) {
         await api.post("/auth/logout", { refresh_token: refreshToken });
       }
-      await firebaseSignOut();
     } catch (error) {
       debug.error("Logout error:", error);
     } finally {
@@ -249,7 +188,6 @@ export const AuthProvider = ({ children }) => {
       resetStore();
 
       toast.success("Logged out successfully");
-      trackLogout();
     }
   };
 
@@ -278,7 +216,6 @@ export const AuthProvider = ({ children }) => {
   const value = {
     user,
     login,
-    loginWithGoogle,
     signup,
     logout,
     refreshAccessToken,
