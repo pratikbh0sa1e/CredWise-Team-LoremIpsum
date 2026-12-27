@@ -345,7 +345,7 @@ class CommunityService:
         if channel_id not in self.sse_connections:
             return
         
-        event_data = f"data: {json.dumps(event.dict())}\n\n"
+        event_data = f"data: {json.dumps(event.model_dump(), default=str)}\n\n"
         
         # Send to all connections (remove failed ones)
         failed_connections = []
@@ -410,7 +410,7 @@ class CommunityService:
                 return UserInfo(
                     id=user_doc["id"],
                     full_name=user_doc.get("full_name", "User"),
-                    email=user_doc.get("email", "user@example.com"),
+                    email="",
                     is_verified=user_doc.get("is_verified", False)
                 )
             else:

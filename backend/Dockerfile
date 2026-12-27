@@ -35,6 +35,10 @@ COPY eligibility_forecasting_models.pkl .
 COPY scraped_credit_cards.json .
 COPY scraped_loans.json .
 
+# Run as non-root user
+RUN useradd --create-home appuser && chown -R appuser:appuser /app
+USER appuser
+
 EXPOSE 8080
 
 # Single worker — ML models are not fork-safe with multiple workers

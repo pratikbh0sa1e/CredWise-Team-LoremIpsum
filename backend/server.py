@@ -10,18 +10,20 @@ from datetime import datetime, timezone, timedelta
 import math
 import hashlib
 import jwt
-from passlib.context import CryptContext
+import bcrypt
 import re
 import os
 from motor.motor_asyncio import AsyncIOMotorClient
 import logging
 from pathlib import Path
 from dotenv import load_dotenv
-from fastapi.middleware.cors import CORSMiddleware
 # Load environment variables (try both methods for compatibility)
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')  # Load from .env file
 load_dotenv()  # Load from system environment
+
+# Initialize logger early so startup code can use it
+logger = logging.getLogger(__name__)
 
 # Production environment detection
 IS_PRODUCTION = os.environ.get('RENDER') == 'true'
@@ -45,7 +47,7 @@ try:
     from ai_models.recommendation_engine import recommendation_engine
     from ai_models.fraud_detection import fraud_detector
     from ai_models.market_intelligence import market_intelligence
-    from ai_models.eligibility_forecasting import eligibility_forecaster, initialize_eligibility_forecaster, LoanType, ForecastHorizon, LoanType, ForecastHorizon
+    from ai_models.eligibility_forecasting import eligibility_forecaster, initialize_eligibility_forecaster, LoanType, ForecastHorizon
     AI_MODELS_AVAILABLE = True
     if IS_PRODUCTION:
         print("SUCCESS: AI models initialized successfully")
@@ -121,8 +123,8 @@ async def lifespan(app: FastAPI):
         cs.community_service = community_service
 
     
-    # Initialize demo users in database if available
-    if DATABASE_AVAILABLE:
+    # Initialize demo users in database only in non-production or when explicitly enabled
+    if DATABASE_AVAILABLE and (not IS_PRODUCTION or os.environ.get('SEED_DEMO_USERS') == 'true'):
         try:
             for email, user_data in demo_users.items():
                 existing_user = await db.users.find_one({"email": email})
@@ -171,28 +173,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ... (imports)
-try:
-    from modules.llm_financial_agent.router import router as ai_agent_router
-    AI_ROUTER_AVAILABLE = True
-except ImportError as e:
-    logger.warning(f"AI Assistant router not available: {e}")
-    AI_ROUTER_AVAILABLE = False
-
 api_router = APIRouter(prefix="/api")
 
-if AI_ROUTER_AVAILABLE:
-    api_router.include_router(ai_agent_router)
-
-
 # Authentication configuration
-SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'credwise_secret_key_2024_secure_token_change_in_production')
+SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
+if not SECRET_KEY:
+    if IS_PRODUCTION:
+        raise RuntimeError("JWT_SECRET_KEY environment variable must be set in production")
+    SECRET_KEY = 'dev-only-insecure-secret-change-in-production'
+    logger.warning("JWT_SECRET_KEY is not set; using an insecure development fallback secret")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get('ACCESS_TOKEN_EXPIRE_MINUTES', '30'))
 REFRESH_TOKEN_EXPIRE_DAYS = int(os.environ.get('REFRESH_TOKEN_EXPIRE_DAYS', '7'))
 
-# Password hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Password hashing (direct bcrypt; avoids unmaintained passlib + bcrypt 4.2 incompatibility)
 security = HTTPBearer()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
 
@@ -511,12 +505,23 @@ class ForecastingAnalysisRequest(BaseModel):
 # ==================== AUTHENTICATION FUNCTIONS ====================
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a password against its hash"""
-    return pwd_context.verify(plain_password, hashed_password)
+    """Verify a password against its bcrypt hash"""
+    if not plain_password or not hashed_password:
+        return False
+    try:
+        return bcrypt.checkpw(
+            plain_password.encode("utf-8"),
+            hashed_password.encode("utf-8"),
+        )
+    except ValueError:
+        return False
 
 def get_password_hash(password: str) -> str:
     """Hash a password"""
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(
+        password.encode("utf-8"),
+        bcrypt.gensalt(),
+    ).decode("utf-8")
 
 async def get_user_by_email(email: str) -> Optional[Dict]:
     """Get user by email from database or memory"""
@@ -576,9 +581,9 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     """Create JWT access token"""
     to_encode = data.copy()
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire, "type": "access"})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
@@ -586,7 +591,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
 def create_refresh_token(data: dict) -> str:
     """Create JWT refresh token"""
     to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    expire = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
     to_encode.update({"exp": expire, "type": "refresh"})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
@@ -950,8 +955,8 @@ async def signup(user_data: UserSignup, request: Request):
     # Store refresh token
     refresh_tokens[refresh_token] = {
         "user_email": user_data.email,
-        "created_at": datetime.utcnow(),
-        "expires_at": datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+        "created_at": datetime.now(timezone.utc),
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
     }
     
     # Return user info (without password)
@@ -993,8 +998,8 @@ async def login(user_credentials: UserLogin, request: Request):
     # Store refresh token
     refresh_tokens[refresh_token] = {
         "user_email": user["email"],
-        "created_at": datetime.utcnow(),
-        "expires_at": datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+        "created_at": datetime.now(timezone.utc),
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
     }
     
     # Return user info (without password)
@@ -1034,7 +1039,7 @@ async def refresh_access_token(token_request: RefreshTokenRequest):
     token_data = refresh_tokens[refresh_token]
     
     # Check if refresh token has expired
-    if datetime.utcnow() > token_data["expires_at"]:
+    if datetime.now(timezone.utc) > token_data["expires_at"]:
         del refresh_tokens[refresh_token]
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -1066,11 +1071,18 @@ async def refresh_access_token(token_request: RefreshTokenRequest):
             detail="User not found or inactive"
         )
     
-    # Create new access token
+    # Create new access token and rotate refresh token
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
         data={"sub": email}, expires_delta=access_token_expires
     )
+    new_refresh_token = create_refresh_token(data={"sub": email})
+    refresh_tokens.pop(refresh_token, None)
+    refresh_tokens[new_refresh_token] = {
+        "user_email": email,
+        "created_at": datetime.now(timezone.utc),
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    }
     
     user_info = {
         "id": user["id"],
@@ -1078,13 +1090,14 @@ async def refresh_access_token(token_request: RefreshTokenRequest):
         "full_name": user["full_name"],
         "is_active": user["is_active"],
         "is_verified": user.get("is_verified", False),
+        "is_admin": user.get("is_admin", False),
         "created_at": user["created_at"],
         "last_login": user.get("last_login")
     }
     
     return {
         "access_token": access_token,
-        "refresh_token": refresh_token,  # Keep the same refresh token
+        "refresh_token": new_refresh_token,
         "token_type": "bearer",
         "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         "user": user_info
@@ -1117,8 +1130,10 @@ async def change_password(password_data: ChangePassword, current_user: dict = De
     # Hash new password
     new_hashed_password = get_password_hash(password_data.new_password)
     
-    # Update password
+    # Update password and revoke all existing refresh tokens for this user
     await update_user(current_user["email"], {"hashed_password": new_hashed_password})
+    for tok in [t for t, data in refresh_tokens.items() if data.get("user_email") == current_user["email"]]:
+        refresh_tokens.pop(tok, None)
     
     return {"message": "Password changed successfully"}
 
@@ -1906,11 +1921,11 @@ async def get_credit_analysis(request_data: dict, current_user: dict = Depends(g
 @api_router.post("/ai/loan-product-recommendations", response_model=dict)
 async def get_loan_product_recommendations(request_data: dict, current_user: dict = Depends(get_current_user)):
     """Get AI-powered loan product recommendations"""
+    loan_purpose = request_data.get('loan_purpose', 'personal')
     try:
         from ai_models.recommendation_engine import recommendation_engine
         
         user_profile = request_data.get('user_profile', {})
-        loan_purpose = request_data.get('loan_purpose', 'personal')
         
         # Get loan product recommendations
         products = recommendation_engine.get_loan_product_recommendations(user_profile, loan_purpose)
@@ -4222,10 +4237,10 @@ async def get_ai_credit_card_analysis(
 
 # ==================== ROUTER REGISTRATION ====================
 
-# Include the API router
+# Include the main API router with all routes
 app.include_router(api_router)
 
-# Integrate v2 routers
+# Integrate v2 feature routers once
 try:
     from api.v2_integration import integrate_v2_routers
     integrate_v2_routers(app)
@@ -4233,19 +4248,6 @@ except ImportError as e:
     logger.warning(f"Could not import v2 integration: {e}")
 except Exception as e:
     logger.error(f"Error integrating v2 routers: {e}")
-
-
-# ==================== ROUTER INTEGRATION ====================
-
-# Include the main API router with all routes
-app.include_router(api_router)
-
-# Integrate v2 feature routers
-try:
-    from api.v2_integration import integrate_v2_routers
-    integrate_v2_routers(app)
-except Exception as e:
-    print(f"⚠️ Could not integrate v2 routers: {e}")
 
 # ==================== SERVER STARTUP ====================
 

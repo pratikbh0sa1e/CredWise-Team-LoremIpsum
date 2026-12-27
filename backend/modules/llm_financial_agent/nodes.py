@@ -119,8 +119,8 @@ async def tool_node(state: Dict[str, Any], config: Optional[Dict] = None) -> Dic
         tool_name = tool_call["name"]
         tool_args = tool_call["args"]
         
-        # Inject user_id into tools that need it if not already present
-        if tool_name in ["financial_rag_tool", "list_docs"] and "user_id" not in tool_args:
+        # Always enforce authenticated user_id for tenant-scoped tools (prevents prompt-injection IDOR)
+        if tool_name in ["financial_rag_tool", "list_docs"]:
             tool_args["user_id"] = user_id
             
         logger.info(f"Executing tool: {tool_name} with args: {tool_args}")

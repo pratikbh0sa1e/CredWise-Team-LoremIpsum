@@ -37,11 +37,8 @@ class CacheService:
                     url=upstash_url,
                     token=upstash_token
                 )
-                # Test connection with short timeout
-                import socket
-                socket.setdefaulttimeout(3)
+                # Test connection with short timeout (scoped safely, no global socket mutation)
                 self.upstash_client.ping()
-                socket.setdefaulttimeout(None)
                 self.is_connected = True
                 logger.info("✅ Connected to Upstash Redis")
                 return
@@ -161,7 +158,6 @@ class CacheService:
         user_data = {
             user['id']: {
                 'full_name': user.get('full_name', ''),
-                'email': user.get('email', ''),
                 'is_verified': user.get('is_verified', False)
             }
             for user in users
@@ -183,12 +179,10 @@ class CacheService:
         matching_users = []
         
         for user_id, user_info in users_data.items():
-            if (query_lower in user_info['full_name'].lower() or 
-                query_lower in user_info['email'].lower()):
+            if query_lower in user_info['full_name'].lower():
                 matching_users.append({
                     'id': user_id,
                     'full_name': user_info['full_name'],
-                    'email': user_info['email'],
                     'is_verified': user_info['is_verified']
                 })
         

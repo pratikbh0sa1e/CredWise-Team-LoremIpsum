@@ -103,7 +103,9 @@ async def _get_current_user(
     except ImportError:
         # Fallback: minimal JWT decode if server.py unavailable in tests
         import jwt as pyjwt
-        secret = os.environ.get("JWT_SECRET_KEY", "")
+        secret = os.environ.get("JWT_SECRET_KEY")
+        if not secret:
+            raise HTTPException(status_code=500, detail="Server authentication is not configured")
         try:
             payload = pyjwt.decode(
                 credentials.credentials,
@@ -164,7 +166,7 @@ async def credit_advisor(
     The backend computes all FICO factor scores before calling Gemini.
     Gemini only interprets and narrates pre-calculated data.
     """
-    user_id = str(current_user.get("user_id") or current_user.get("uid") or "unknown")
+    user_id = str(current_user.get("id") or current_user.get("user_id") or current_user.get("uid") or "unknown")
 
     retry_after = _check_rate_limit(user_id)
     if retry_after:
