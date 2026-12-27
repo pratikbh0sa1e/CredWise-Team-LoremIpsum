@@ -300,14 +300,14 @@ score_components = {
 }
 
 final_score = sum(score_components.values()) + controlled_randomness
-final_score = max(500, min(850, final_score))  # FICO range with improved minimum
+final_score = max(500, min(900, final_score))  # CIBIL range with improved minimum
 ```
 
 ### **4. AI / ML Involvement**
 
 - **Model Type**: Ensemble Learning (Random Forest + Gradient Boosting + Logistic Regression)
 - **Input Features**: 10 financial indicators including income, debt ratios, payment history
-- **Output Format**: Credit score (500-850) with confidence intervals and factor explanations
+- **Output Format**: Credit score (500-900) with confidence intervals and factor explanations
 - **Explainability Strategy**: SHAP-like feature importance with human-readable explanations
 
 ### **5. Impact**
@@ -459,8 +459,8 @@ def calculate_credit_impact(action_type, parameters, current_score):
         recovery_months = abs(util_diff) // 20 * 3 + 1
         risk_level = "High" if new_util > 70 else "Low"
 
-    # Apply score bounds (500-850)
-    new_score = max(500, min(850, current_score + score_change))
+    # Apply score bounds (500-900)
+    new_score = max(500, min(900, current_score + score_change))
 
     return {
         'predicted_score': new_score,
@@ -487,7 +487,7 @@ def calculate_credit_impact(action_type, parameters, current_score):
 ### **6. Edge Cases & Failure Scenarios**
 
 - **Extreme Scenarios**: Handles multiple simultaneous financial actions
-- **Score Boundaries**: Prevents impossible score predictions outside 500-850 range
+- **Score Boundaries**: Prevents impossible score predictions outside 500-900 range
 - **Parameter Validation**: Ensures realistic input parameters
 - **Model Uncertainty**: Provides confidence intervals for all predictions
 
@@ -1166,7 +1166,7 @@ backend/
   "monthly_expenses": Number,
   "existing_emis": Number,
   "employment_type": String (enum),
-  "credit_score": Number (500-850),
+  "credit_score": Number (500-900),
   "created_at": ISODate,
   "updated_at": ISODate
 }
@@ -1820,7 +1820,7 @@ def validate_ai_inputs(user_data):
 
     # Range validation
     if not (500 <= user_data.get('credit_score', 650) <= 850):
-        user_data['credit_score'] = max(500, min(850, user_data['credit_score']))
+        user_data['credit_score'] = max(500, min(900, user_data['credit_score']))
 
     # Consistency checks
     monthly_income = user_data.get('monthly_income', 0)
@@ -1926,13 +1926,13 @@ def post_process_results(raw_prediction, user_data):
     """Post-process AI results for consistency and safety"""
 
     # Ensure score bounds
-    predicted_score = max(500, min(850, raw_prediction['predicted_score']))
+    predicted_score = max(500, min(900, raw_prediction['predicted_score']))
 
     # Calculate confidence intervals
     confidence = raw_prediction['confidence']
     confidence_range = {
         'min': max(500, predicted_score - (50 * (1 - confidence))),
-        'max': min(850, predicted_score + (50 * (1 - confidence)))
+        'max': min(900, predicted_score + (50 * (1 - confidence)))
     }
 
     # Generate risk level
@@ -3078,7 +3078,7 @@ Our design philosophy centers on **"Financial Empowerment Through Clarity"** - m
    // Semantic HTML with ARIA labels
    <section aria-labelledby="credit-score-heading">
      <h2 id="credit-score-heading">Your Credit Score Analysis</h2>
-     <div role="img" aria-label="Credit score: 720 out of 850, Good rating">
+     <div role="img" aria-label="Credit score: 720 out of 900, Good rating">
        <CreditScoreVisualization score={720} />
      </div>
    </section>

@@ -144,19 +144,6 @@ CredWise uses a suite of free Google technologies for AI, analytics, and securit
 - **Switch**: Set `LLM_PROVIDER=groq` in `backend/.env` to use Groq instead
 - **Free tier**: 15 RPM, 1M tokens/day via Google AI Studio
 
-### **📊 Google Analytics 4 (GA4)**
-
-- **What it does**: Tracks user behavior, page views, and key financial tool usage
-- **Events tracked**:
-  - `login` / `sign_up` / `logout` (with method: email or google)
-  - `page_view` on every route change
-  - `emi_calculated`, `eligibility_checked`, `loans_compared`
-  - `credit_score_viewed`, `smart_forecast_run`, `credit_impact_simulated`
-  - `ai_message_sent`, `ai_document_uploaded`
-  - `community_post_created`, `community_vote`
-- **Setup**: Add `VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX` to `frontend/.env`
-- **Free tier**: Completely free forever
-
 ### **🛡️ Google reCAPTCHA v3**
 
 - **What it does**: Invisible bot protection on login and signup forms
@@ -175,12 +162,11 @@ CredWise uses a suite of free Google technologies for AI, analytics, and securit
 
 ### **Summary Table**
 
-| Google Technology  | Category  | Free Tier              | Status        |
-| ------------------ | --------- | ---------------------- | ------------- |
-| Gemini 1.5 Flash   | AI/LLM    | 15 RPM / 1M tokens/day | ✅ Integrated |
-| Google Analytics 4 | Analytics | Free forever           | ✅ Integrated |
-| reCAPTCHA v3       | Security  | Free forever           | ✅ Integrated |
-| Google Fonts       | UI        | Free forever           | ✅ Integrated |
+| Google Technology | Category | Free Tier              | Status        |
+| ----------------- | -------- | ---------------------- | ------------- |
+| Gemini Flash      | AI/LLM   | 15 RPM / 1M tokens/day | ✅ Integrated |
+| reCAPTCHA v3      | Security | Free forever           | ✅ Integrated |
+| Google Fonts      | UI       | Free forever           | ✅ Integrated |
 
 ---
 
@@ -190,7 +176,6 @@ CredWise uses a suite of free Google technologies for AI, analytics, and securit
 ┌──────────────────────────────────────────────────────────────┐
 │                     React Frontend (Vercel)                   │
 │  Email/Password Auth → JWT Access + Refresh Tokens           │
-│  GA4 → Page & Event Tracking                                 │
 │  reCAPTCHA v3 → Bot Protection on Auth Forms                 │
 └──────────────────────┬───────────────────────────────────────┘
                        │ Credentials + reCAPTCHA Token
@@ -264,7 +249,7 @@ uvicorn server:app --host 127.0.0.1 --port 8000 --reload
 cd frontend
 npm install
 cp .env.example .env
-# Fill in: VITE_GA_MEASUREMENT_ID, VITE_RECAPTCHA_SITE_KEY
+# Fill in: VITE_RECAPTCHA_SITE_KEY
 npm run dev
 ```
 
@@ -293,8 +278,7 @@ UPSTASH_REDIS_REST_TOKEN=your_upstash_token
 **`frontend/.env`**
 
 ```env
-VITE_API_URL=http://localhost:8000/api
-VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX
+VITE_API_URL=http://127.0.0.1:8000/api
 VITE_RECAPTCHA_SITE_KEY=your_recaptcha_site_key
 ```
 
@@ -322,7 +306,33 @@ VITE_RECAPTCHA_SITE_KEY=your_recaptcha_site_key
 
 ---
 
+## **📚 Documentation**
+
+All detailed documentation lives in [`docs/`](docs/):
+
+| Document | Description |
+| --- | --- |
+| [Audit & Corrections](docs/AUDIT_AND_CORRECTIONS.md) | Full-stack audit findings, security/ML fixes, and verification results |
+| [System Documentation](docs/CREDWISE_SYSTEM_DOCUMENTATION.md) | High-level system architecture and workflows |
+| [Technical Documentation](docs/CREDWISE_TECHNICAL_DOCUMENTATION.md) | Detailed backend, frontend, and API design |
+| [AI/ML Models](docs/CREDWISE_AI_ML_MODELS_DOCUMENTATION.md) | Credit scoring, forecasting, fraud, and recommendation models |
+| [Security Documentation](docs/CREDWISE_SECURITY_DOCUMENTATION.md) | Auth, JWT, validation, and hardening details |
+| [Credit Score Simulation](docs/CREDIT_SCORE_SIMULATION_DOCUMENTATION.md) | Score simulation engine specification |
+| [Credit Impact Simulator](docs/CREDIT_IMPACT_SIMULATOR_DOCUMENTATION.md) | Action-based credit impact simulator docs |
+| [Pitch Deck](docs/PITCH.md) | Project overview and presentation summary |
+
+---
+
 ## **📝 Changelog**
+
+### Version 3.1.0 — Security, ML & Cleanup Overhaul (December 2026)
+
+- Removed Firebase Authentication, Firebase Performance Monitoring, and Google Analytics 4; restored clean JWT + direct `bcrypt` authentication with refresh token rotation
+- Secured all AI Assistant (F015) routes with JWT auth, session ownership checks, 10 MB upload limit, and prompt-injection IDOR protection
+- Fixed duplicate/triple router mounting, Rules of Hooks violations, XSS in `CreditAdvisorPanel.jsx`, and token refresh interceptor conflict
+- Fixed & retrained `eligibility_forecasting_models.pkl` (**1.26 GB → 73.5 MB**, held-out 80/20 test metrics, target saturation **57.1% → 8.9%**, raw-feature explanations)
+- Standardized credit scoring to Indian **CIBIL (300–900)** and fixed reducing-balance EMI / amortization calculations
+- Added route-level `React.lazy()` code splitting and vendor chunking in Vite; consolidated all docs into `docs/`
 
 ### Version 3.0.0 — Google Technologies Integration (April 2026)
 

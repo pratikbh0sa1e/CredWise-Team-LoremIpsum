@@ -199,7 +199,7 @@ score_components = {
 }
 
 final_score = sum(score_components.values()) + random_variation
-final_score = max(300, min(850, final_score))  # FICO range
+final_score = max(300, min(900, final_score))  # CIBIL range
 ```
 
 #### **Explainable AI Features:**
@@ -507,7 +507,7 @@ class UserProfileCreate(BaseModel):
   "monthly_expenses": Number,
   "existing_emis": Number,
   "employment_type": String,       // Enum values
-  "credit_score": Number,          // 300-850 range
+  "credit_score": Number,          // 300-900 range
   "created_at": ISODate,
   "updated_at": ISODate
 }

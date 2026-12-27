@@ -193,7 +193,7 @@ The simulation considers multiple factors with industry-standard weightings:
 
 ### Input Validation
 
-- Credit score range: 500-850 (updated from 300-850)
+- Credit score range: 500-900 (updated from 300-900)
 - Parameter bounds checking
 - Required field validation
 

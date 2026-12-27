@@ -193,7 +193,7 @@ GET  /api/test
   ```
 - **ALWAYS** validate input data before prediction
 - **NEVER** return raw model outputs without post-processing
-- **ALWAYS** ensure credit scores are between 300-850
+- **ALWAYS** ensure credit scores are between 300-900
 - **NEVER** expose model internals in API responses
 
 #### Recommendation Engine (`ai_models/recommendation_engine.py`)
@@ -348,7 +348,7 @@ RENDER (production flag)
 
 #### Credit Score Management
 
-- **NEVER** allow credit scores outside 300-850 range
+- **NEVER** allow credit scores outside 300-900 range
 - **ALWAYS** log credit score changes
 - **NEVER** allow unauthorized score modifications
 - **ALWAYS** maintain score history
@@ -399,7 +399,7 @@ RENDER (production flag)
   {
     "id": str,
     "user_id": str,
-    "score": int (300-850),
+    "score": int (300-900),
     "month": str ("Jan", "Feb", etc.),  # REQUIRED
     "date": str (ISO format),
     "factors": dict,

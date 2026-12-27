@@ -155,7 +155,7 @@ score_components = {
 
 base_score = sum(score_components.values())
 random_variation = np.random.normal(0, 15)  # Realistic variation
-final_score = max(300, min(850, base_score + random_variation))
+final_score = max(300, min(900, base_score + random_variation))
 ```
 
 ### **Model Performance**
@@ -163,7 +163,7 @@ final_score = max(300, min(850, base_score + random_variation))
 - **Training Data**: 100,000 synthetic profiles
 - **AUC-ROC Score**: 87%+ accuracy
 - **Prediction Confidence**: >80% for 85% of predictions
-- **Score Range**: 300-850 (FICO-compatible)
+- **Score Range**: 300-900 (CIBIL-compatible)
 
 ## **3.2 Eligibility Forecasting Engine**
 
@@ -548,7 +548,7 @@ def calculate_dashboard_score(user_profile):
     }
 
     base_score = sum(score_components.values())
-    final_score = max(500, min(850, base_score + random_variation))
+    final_score = max(500, min(900, base_score + random_variation))
 
     return {
         'credit_score': final_score,
@@ -722,7 +722,7 @@ def project_future_state(current_state, months):
     base_improvement = current_state.get('credit_score_trend', 2) * months
     compound_factor = 1 + (months * 0.002)  # 0.2% compound improvement per month
     credit_score_change = base_improvement * compound_factor
-    future_credit_score = min(850, max(300, current_state['credit_score'] + credit_score_change))
+    future_credit_score = min(900, max(300, current_state['credit_score'] + credit_score_change))
 
     # EMI reduction (loans getting paid off)
     future_emis = current_state['existing_emis']
@@ -889,7 +889,7 @@ def exponential_smoothing_forecast(scores, alpha):
     forecast = smoothed + (alpha * trend)
 
     # Ensure forecast is within valid range
-    return max(300, min(850, forecast))
+    return max(300, min(900, forecast))
 ```
 
 ### **Output Example**
@@ -990,7 +990,7 @@ def simulate_credit_impact(user_profile, action_type, parameters):
         risk_level = "Medium" if card_age > 3 else "Low"
 
     # Apply score bounds
-    new_score = max(300, min(850, current_score + score_change))
+    new_score = max(300, min(900, current_score + score_change))
 
     # Calculate confidence based on data quality
     confidence = calculate_simulation_confidence(user_profile, action_type)
@@ -1142,7 +1142,7 @@ def calculate_financial_health(user_profile):
     emi_burden = 1 - min((existing_emis / monthly_income), 1.0)
 
     # Credit score (0-1)
-    credit_health = (credit_score - 300) / 550  # Normalize 300-850 to 0-1
+    credit_health = (credit_score - 300) / 600  # Normalize 300-900 to 0-1
 
     # Weighted financial health score
     health_score = (
@@ -1386,7 +1386,7 @@ def ensemble_credit_scoring(user_features):
                      gb_prediction * 0.4 +
                      lr_prediction * 0.2)
 
-    # Convert to credit score scale (300-850)
+    # Convert to credit score scale (300-900)
     credit_score = 300 + (ensemble_score * 550)
 
     return {
@@ -1423,7 +1423,7 @@ def forecast_financial_metrics(current_state, months_ahead):
 
     credit_improvement = (base_trend * months_ahead +
                          compound_factor * months_ahead ** 2)
-    future_credit_score = min(850, max(300,
+    future_credit_score = min(900, max(300,
                              current_state['credit_score'] + credit_improvement))
 
     # EMI reduction (loans getting paid off)
@@ -1637,7 +1637,7 @@ def calculate_financial_health_score(user_profile):
     debt_management = max(0, 1 - emi_ratio)
 
     # Credit health (0-1)
-    credit_health = (credit_score - 300) / 550  # Normalize 300-850 to 0-1
+    credit_health = (credit_score - 300) / 600  # Normalize 300-900 to 0-1
 
     # Weighted average
     health_score = (income_stability * 0.3 +
