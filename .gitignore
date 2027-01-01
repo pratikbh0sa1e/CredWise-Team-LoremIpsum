@@ -161,7 +161,6 @@ RULES
 backend/credit_models.pkl
 backend/eligibility_forecasting_models.pkl
 
-# Demo video & Playwright CLI output
-credwise.mp4
+# Playwright CLI output
 .playwright-cli/
 .playwright/

@@ -14,7 +14,7 @@ Explainable CIBIL (300–900) credit analysis, reducing-balance EMI tools, credi
 [![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/pratikbh0sa1e/HM075_LoremIpsum/pulls)
 
-[Live Demo](https://credwise-hm075.vercel.app) · [API Docs](https://hm075-loremipsum.onrender.com/docs) · [Demo Video](https://drive.google.com/file/d/1k4MT1a0mZ7u020FvPz6cWfM9Yed4e9eV/view?usp=sharing) · [Documentation](docs/)
+[Live Demo](https://credwise-hm075.vercel.app) · [API Docs](https://hm075-loremipsum.onrender.com/docs) · [Demo Video](#demo) · [Documentation](docs/)
 
 </div>
 
@@ -23,6 +23,7 @@ Explainable CIBIL (300–900) credit analysis, reducing-balance EMI tools, credi
 ## Table of Contents
 
 - [Overview](#overview)
+- [Demo](#demo)
 - [Key Features](#key-features)
 - [Architecture](#architecture)
 - [Tech Stack](#tech-stack)
@@ -44,6 +45,22 @@ Explainable CIBIL (300–900) credit analysis, reducing-balance EMI tools, credi
 CredWise helps individuals understand, simulate, and improve their credit health using transparent financial math and machine learning. Instead of black-box scores, every tool explains the underlying factors aligned to **Indian CIBIL (300–900)** norms and **RBI FOIR** industry benchmarks.
 
 Built to support financial literacy and inclusion (**UN SDG 8 & SDG 10**), the platform runs cleanly on a self-contained JWT + `bcrypt` authentication stack with optional MongoDB Atlas persistence, Upstash Redis caching, and automatic in-memory fallback for local development.
+
+---
+
+## Demo
+
+<div align="center">
+
+<video src="assets/credwise.mp4" controls muted loop playsinline width="100%"></video>
+
+<br />
+
+<sub>1080p walkthrough (~58s) — Full GSAP & 3D landing page scroll, login, Dashboard, EMI Calculator, Credit Impact Simulator, and AI Assistant.</sub>
+
+[Watch / Download `assets/credwise.mp4`](assets/credwise.mp4)
+
+</div>
 
 ---
 
@@ -122,6 +139,8 @@ Built to support financial literacy and inclusion (**UN SDG 8 & SDG 10**), the p
 
 ```text
 CredWise/
+├── assets/
+│   └── credwise.mp4            # 1080p product walkthrough video
 ├── backend/
 │   ├── ai_models/              # Credit scoring, forecasting, fraud, market intel, recommendations
 │   ├── api/                    # v2 routers (loan recommendations, credit advisor)
@@ -251,8 +270,6 @@ When demo user seeding is enabled in non-production environments:
 | :--- | :--- | :--- |
 | **User** | `demo@credwise.com` | `demo123` |
 | **Admin** | `admin@credwise.com` | `admin123` |
-
-> A local `1920×1080` walkthrough video (`credwise.mp4`, ~58s) can be generated with Playwright CLI + FFmpeg (gitignored).
 
 ---
 
