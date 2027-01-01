@@ -52,13 +52,13 @@ Built to support financial literacy and inclusion (**UN SDG 8 & SDG 10**), the p
 
 <div align="center">
 
-<video src="assets/credwise.mp4" controls muted loop playsinline width="100%"></video>
+![CredWise Walkthrough Preview](assets/credwise-preview.gif)
 
 <br />
 
-<sub>1080p walkthrough (~58s) — Full GSAP & 3D landing page scroll, login, Dashboard, EMI Calculator, Credit Impact Simulator, and AI Assistant.</sub>
+<sub>Auto-playing preview (~58s) — Full GSAP & 3D landing page scroll, login, Dashboard, EMI Calculator, Credit Impact Simulator, and AI Assistant.</sub>
 
-[Watch / Download `assets/credwise.mp4`](assets/credwise.mp4)
+**[Watch Full 1080p Video (`assets/credwise.mp4`)](assets/credwise.mp4)**
 
 </div>
 
@@ -140,7 +140,8 @@ Built to support financial literacy and inclusion (**UN SDG 8 & SDG 10**), the p
 ```text
 CredWise/
 ├── assets/
-│   └── credwise.mp4            # 1080p product walkthrough video
+│   ├── credwise-preview.gif    # Auto-playing README preview GIF
+│   └── credwise.mp4            # Full 1080p product walkthrough video
 ├── backend/
 │   ├── ai_models/              # Credit scoring, forecasting, fraud, market intel, recommendations
 │   ├── api/                    # v2 routers (loan recommendations, credit advisor)
